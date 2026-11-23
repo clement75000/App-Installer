@@ -1,57 +1,39 @@
-import {
-  Card,
-  CardHeader,
-  Field,
-  makeStyles,
-  SpinButton,
-  Switch,
-  Text,
-  tokens,
-} from '@fluentui/react-components';
+import { Card, CardHeader, Field, SpinButton, Switch, Text } from '@fluentui/react-components';
 import type { AppStatus } from '../../shared/ipc.ts';
-import { GitHubAccessCard } from '../components/GitHubAccessCard.tsx';
 
-const useStyles = makeStyles({
-  page: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalL },
-});
-
-/** One app's settings: network, and the GitHub token for its builds. */
+/** One app's network settings. */
 export function AppSettingsPage({ app }: { app: AppStatus }) {
-  const styles = useStyles();
   const { id, settings } = app;
   const serverBusy = app.server.state !== 'stopped' && app.server.state !== 'failed';
 
   return (
-    <div className={styles.page}>
-      <Card>
-        <CardHeader
-          header={<Text weight="semibold">Network</Text>}
-          {...(serverBusy ? { description: `Stop ${app.name} to change these.` } : {})}
-        />
-        <Switch
-          label="Reachable from other devices on this network (tablet, phone)"
-          checked={settings.lanAccess}
+    <Card>
+      <CardHeader
+        header={<Text weight="semibold">Network</Text>}
+        {...(serverBusy ? { description: `Stop ${app.name} to change these.` } : {})}
+      />
+      <Switch
+        label="Reachable from other devices on this network (tablet, phone)"
+        checked={settings.lanAccess}
+        disabled={serverBusy}
+        onChange={(_event, data) =>
+          void window.installer.updateAppSettings(id, { lanAccess: data.checked })
+        }
+      />
+      <Field label="Port">
+        <SpinButton
+          value={settings.port}
+          min={1024}
+          max={65535}
           disabled={serverBusy}
-          onChange={(_event, data) =>
-            void window.installer.updateAppSettings(id, { lanAccess: data.checked })
-          }
+          onChange={(_event, data) => {
+            const port = data.value ?? Number(data.displayValue);
+            if (Number.isInteger(port) && port >= 1024 && port <= 65535) {
+              void window.installer.updateAppSettings(id, { port });
+            }
+          }}
         />
-        <Field label="Port">
-          <SpinButton
-            value={settings.port}
-            min={1024}
-            max={65535}
-            disabled={serverBusy}
-            onChange={(_event, data) => {
-              const port = data.value ?? Number(data.displayValue);
-              if (Number.isInteger(port) && port >= 1024 && port <= 65535) {
-                void window.installer.updateAppSettings(id, { port });
-              }
-            }}
-          />
-        </Field>
-      </Card>
-      <GitHubAccessCard app={app} />
-    </div>
+      </Field>
+    </Card>
   );
 }

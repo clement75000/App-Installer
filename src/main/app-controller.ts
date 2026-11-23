@@ -11,7 +11,6 @@ import { resolveAppSettings, type AppSettings, type Settings } from '../core/sta
 import type { AppStatus, PrerequisitesStatus, ServerStatus } from '../shared/ipc.ts';
 import { checkPrerequisites, fixPrerequisite } from './prerequisites.ts';
 import { ServerProcess } from './server-process.ts';
-import { loadToken, saveToken } from './store.ts';
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -19,6 +18,7 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
 export interface SharedContext {
   installerVersion: string;
   settings(): Settings;
+  token(): string | undefined;
   setCommunityFolder(folder: string): Promise<void>;
   changed(): void;
 }
@@ -28,7 +28,6 @@ export class AppController {
   readonly app: AppDefinition;
   private status: AppStatus;
   private index: ReleaseIndex | undefined;
-  private token: string | undefined;
   private readonly server: ServerProcess;
   private readonly paths: AppPaths;
   private readonly shared: SharedContext;
@@ -58,8 +57,7 @@ export class AppController {
   }
 
   static async create(app: AppDefinition, paths: AppPaths, shared: SharedContext) {
-    const token = await loadToken(paths.token);
-    const controller = new AppController(app, paths, shared, {
+    return new AppController(app, paths, shared, {
       id: app.id,
       name: app.name,
       description: app.description,
@@ -71,25 +69,8 @@ export class AppController {
       task: { kind: 'idle' },
       server: { state: 'stopped', urls: [], pairingCode: undefined, error: undefined },
       prerequisites: { items: undefined, checking: false, fixing: undefined },
-      hasToken: token !== undefined,
       error: undefined,
     });
-    controller.token = token;
-    return controller;
-  }
-
-  /** Saves (or with null, removes) the token used to download this app's builds. */
-  async setToken(token: string | null): Promise<void> {
-    try {
-      const trimmed = token?.trim() || null;
-      await saveToken(this.paths.token, trimmed);
-      this.token = trimmed ?? undefined;
-      this.update({ hasToken: trimmed !== null, error: undefined });
-    } catch (error) {
-      this.update({ error: message(error) });
-      return;
-    }
-    await this.checkForUpdates();
   }
 
   getStatus(): AppStatus {
@@ -203,8 +184,12 @@ export class AppController {
     return resolveAppSettings(this.shared.settings(), this.app.id, this.app.launch.defaultPort);
   }
 
+  /** Where this app's builds come from, depending on how access to them is granted. */
   private source(): GithubReleaseSource {
-    return new GithubReleaseSource({ ...this.app.releases, token: this.token });
+    switch (this.app.access.kind) {
+      case 'github-token':
+        return new GithubReleaseSource({ ...this.app.releases, token: this.shared.token() });
+    }
   }
 
   /** Stops the server around `work` and starts it again if it was running. */

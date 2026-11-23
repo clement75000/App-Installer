@@ -91,7 +91,9 @@ function registerIpc(c: InstallerController) {
   forApp(IPC.openLogs, c, async () => {
     await shell.openPath(paths.logs);
   });
-  forApp(IPC.setToken, c, (id, token) => c.app(id).setToken(z.string().nullable().parse(token)));
+  ipcMain.handle(IPC.setToken, (_event, token: unknown) =>
+    c.setToken(z.string().nullable().parse(token)),
+  );
   ipcMain.handle(IPC.openUrl, async (_event, url: unknown) => {
     const parsed = new URL(z.string().parse(url));
     if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {

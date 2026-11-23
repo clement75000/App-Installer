@@ -71,6 +71,15 @@ export interface BuildSource {
   packaging: PnpmNodeServerPackaging;
 }
 
+/**
+ * Who may download an app's builds.
+ * - `github-token`: the builds are GitHub releases; the installer-wide GitHub token opens them
+ *   while the repository is private, and no token is needed once it is public.
+ * Planned (docs/licensing.md): `license`, where a license server checks the user's key for this
+ * app and hands out a short-lived download link and a signed license the app verifies.
+ */
+export type AppAccess = { kind: 'github-token' };
+
 /** One app the installer can install, update and run. */
 export interface AppDefinition {
   /** Folder and settings key; lowercase letters, digits and dashes. */
@@ -84,4 +93,5 @@ export interface AppDefinition {
   prerequisites: readonly PrerequisiteId[];
   /** Windows Firewall rule name, when the app is reachable from the network. */
   firewallRule: string;
+  access: AppAccess;
 }

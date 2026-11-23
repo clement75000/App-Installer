@@ -17,12 +17,12 @@ This repository is private for now.
 3. **Index.** Each app's builds are listed in its `releases.json`, an asset of its index release. The schema in [src/core/releases.ts](src/core/releases.ts) is the contract between the build workflow and the installer.
 4. **Install.** The installer reads `releases.json`, downloads the build, checks its sha256, installs it under `%LOCALAPPDATA%\AppInstaller\apps\<app>\versions\<version>` and runs it.
 
-To add an app, see [docs/adding-an-app.md](docs/adding-an-app.md).
+To add an app, see [docs/adding-an-app.md](docs/adding-an-app.md). Per-app access (licenses, for selling apps) is planned: see [docs/licensing.md](docs/licensing.md).
 
 ## Setup
 
 - [Set up an app repository token](docs/app-repo-token.md): one Actions secret per app, needed while its repository is private.
-- [Give the installer access to the builds](docs/installer-token.md): the token each user saves for each app while its builds are private.
+- [Give the installer access to the builds](docs/installer-token.md): the token each user saves in Installer settings while the builds are private.
 - [Automatic builds on push](docs/auto-build.md), opt-in and off by default.
 
 ## Development
@@ -42,7 +42,7 @@ Layout:
 
 - `src/catalog/`: the apps the installer offers
 - `src/core/`: pure, tested logic (app definition, release index, download source, install/rollback, launch, settings and paths, prerequisite checks, the MobiFlight install)
-- `src/main/`: Electron main process (one controller per app, server process, settings and each app's encrypted token)
+- `src/main/`: Electron main process (one controller per app, server process, settings and the encrypted GitHub token)
 - `src/preload/`: the `window.installer` bridge
 - `src/renderer/`: the window (React + Fluent UI). Colours come from Fluent tokens; literals live only in `src/renderer/theme.ts`.
 - `scripts/`: packaging, the CI plan and the index update
@@ -51,8 +51,7 @@ The installer keeps everything in `%LOCALAPPDATA%\AppInstaller`:
 
 - `apps/<app>/versions/` (current and previous build) and `apps/<app>/install.json`
 - `apps/<app>/data/` (the app's own data; for Remote Cockpit, the pairings)
-- `apps/<app>/github-token.bin` (the app's encrypted GitHub token)
-- `logs/<app>.log` and `settings.json`
+- `logs/<app>.log`, `settings.json` and the encrypted GitHub token (`github-token.bin`)
 
 The installer's name and data folder are set in [src/main/product.ts](src/main/product.ts), `package.json` (`productName`) and `electron-builder.yml`.
 

@@ -1,13 +1,17 @@
 import {
   FluentProvider,
   makeStyles,
+  MessageBar,
+  MessageBarBody,
   Spinner,
   tokens,
   webDarkTheme,
   webLightTheme,
 } from '@fluentui/react-components';
-import { Sidebar } from './components/Sidebar.tsx';
+import { useState } from 'react';
+import { Sidebar, type View } from './components/Sidebar.tsx';
 import { AppView } from './pages/AppView.tsx';
+import { InstallerSettingsPage } from './pages/InstallerSettingsPage.tsx';
 import { useInstallerStatus, usePrefersDark } from './useInstaller.ts';
 
 const useStyles = makeStyles({
@@ -32,6 +36,7 @@ export function App() {
   const styles = useStyles();
   const dark = usePrefersDark();
   const status = useInstallerStatus();
+  const [view, setView] = useState<View>('app');
   const app = status?.apps.find((candidate) => candidate.id === status.selectedApp);
 
   return (
@@ -40,14 +45,25 @@ export function App() {
         {status && (
           <Sidebar
             status={status}
+            view={view}
             onSelectApp={(appId) => {
+              setView('app');
               void window.installer.selectApp(appId);
+            }}
+            onOpenSettings={() => {
+              setView('settings');
             }}
           />
         )}
         <main className={styles.main}>
           {!status && <Spinner label="Loading…" />}
-          {app && <AppView key={app.id} app={app} />}
+          {status?.error && (
+            <MessageBar intent="error">
+              <MessageBarBody>{status.error}</MessageBarBody>
+            </MessageBar>
+          )}
+          {status && view === 'settings' && <InstallerSettingsPage status={status} />}
+          {app && view === 'app' && <AppView key={app.id} app={app} />}
         </main>
       </div>
     </FluentProvider>
