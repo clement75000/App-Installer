@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -12,6 +12,7 @@ import {
   InstallError,
   readInstallState,
   rollback,
+  uninstall,
   versionsDir,
 } from './install.ts';
 import type { AppBuild } from './releases.ts';
@@ -113,6 +114,35 @@ describe('rollback', () => {
 
   it('fails without a previous build', async () => {
     await expect(rollback(root)).rejects.toThrow('no previous version');
+  });
+});
+
+describe('uninstall', () => {
+  async function installedWithData() {
+    const { build, zip } = await packaged('v1');
+    await installBuild(root, build, zip);
+    const data = join(root, 'data');
+    await mkdir(data, { recursive: true });
+    await writeFile(join(data, 'devices.json'), '[]');
+    return data;
+  }
+
+  it('removes the builds and the install state but keeps the data', async () => {
+    const data = await installedWithData();
+    expect(await uninstall(root, data, { keepData: true })).toEqual({});
+    expect(existsSync(versionsDir(root))).toBe(false);
+    expect(await readInstallState(root)).toEqual({});
+    expect(existsSync(join(data, 'devices.json'))).toBe(true);
+  });
+
+  it('also removes the data when asked', async () => {
+    const data = await installedWithData();
+    await uninstall(root, data, { keepData: false });
+    expect(existsSync(data)).toBe(false);
+  });
+
+  it('does nothing when the app is not installed', async () => {
+    await expect(uninstall(root, join(root, 'data'), { keepData: false })).resolves.toEqual({});
   });
 });
 

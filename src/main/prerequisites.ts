@@ -10,6 +10,7 @@ import {
   evaluatePrerequisites,
   findSimInstalls,
   firewallQuery,
+  firewallRemoveScript,
   firewallScript,
   PACKAGES,
   packageVersion,
@@ -58,6 +59,27 @@ async function firewallPort(rule: string): Promise<number | undefined> {
     const stdout = error instanceof Error && 'stdout' in error ? String(error.stdout) : '';
     return parseFirewallPort(stdout);
   }
+}
+
+/** Runs `script` in an elevated PowerShell (one UAC prompt); throws `failure` if refused. */
+async function runElevated(script: string, failure: string): Promise<void> {
+  const encoded = encodePowerShell(script);
+  const elevated = `Start-Process powershell.exe -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList '-NoProfile','-EncodedCommand','${encoded}'`;
+  try {
+    await run('powershell.exe', ['-NoProfile', '-Command', elevated], { windowsHide: true });
+  } catch {
+    throw new Error(failure);
+  }
+}
+
+/** Deletes the app's firewall rule, asking for administrator only when the rule exists. */
+export async function removeFirewallRule(app: AppDefinition): Promise<void> {
+  if (!app.prerequisites.includes('firewall')) return;
+  if ((await firewallPort(app.firewallRule)) === undefined) return;
+  await runElevated(
+    firewallRemoveScript(app.firewallRule),
+    'The app was removed, but not its firewall rule (administrator permission refused?).',
+  );
 }
 
 export async function checkPrerequisites(
@@ -144,13 +166,10 @@ export async function fixPrerequisite(
       return undefined;
     case 'add-firewall-rule': {
       // One UAC prompt; the elevated PowerShell replaces the rule.
-      const script = encodePowerShell(firewallScript(app.firewallRule, appSettings.port));
-      const elevated = `Start-Process powershell.exe -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList '-NoProfile','-EncodedCommand','${script}'`;
-      try {
-        await run('powershell.exe', ['-NoProfile', '-Command', elevated], { windowsHide: true });
-      } catch {
-        throw new Error('The firewall rule was not added (administrator permission refused?).');
-      }
+      await runElevated(
+        firewallScript(app.firewallRule, appSettings.port),
+        'The firewall rule was not added (administrator permission refused?).',
+      );
       return undefined;
     }
   }

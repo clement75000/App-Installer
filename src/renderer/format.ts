@@ -20,6 +20,8 @@ export function describeTask(task: Task): string | undefined {
         : `Downloading ${formatMegabytes(task.receivedBytes)}`;
     case 'installing':
       return 'Installing…';
+    case 'uninstalling':
+      return 'Uninstalling…';
   }
 }
 

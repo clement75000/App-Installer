@@ -80,6 +80,7 @@ function registerIpc(c: InstallerController) {
   forApp(IPC.checkForUpdates, c, (id) => c.app(id).checkForUpdates());
   forApp(IPC.install, c, (id) => c.app(id).install());
   forApp(IPC.rollback, c, (id) => c.app(id).rollback());
+  forApp(IPC.uninstall, c, (id, keepData) => c.app(id).uninstall(keepData === true));
   forApp(IPC.start, c, (id) => c.app(id).start());
   forApp(IPC.stop, c, (id) => c.app(id).stop());
   forApp(IPC.updateAppSettings, c, (id, patch) =>
