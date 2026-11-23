@@ -57,6 +57,6 @@ The installer's name and data folder are set in [src/main/product.ts](src/main/p
 
 The installer ships as a zip, not a setup. It is not code-signed, and Smart App Control only lets it run because `App Installer.exe` is Electron's own `electron.exe`, unmodified (see `electron-builder.yml`; the release workflow checks it). Users unzip it anywhere and run `App Installer.exe`, which adds itself to the Start menu on first launch.
 
-To release the installer, bump `version` in `package.json` and push a tag `installer-v<version>`.
+To release the installer, bump `version` in `package.json` and push a tag `installer-v<version>`. See [docs/installer-release.md](docs/installer-release.md) for why it is a zip, when it is built and how.
 
 Commits use Conventional Commits with a scope, for example `feat(core): …`.
