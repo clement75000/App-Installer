@@ -1,0 +1,65 @@
+import { Badge, Button, makeStyles, Spinner, Text, tokens } from '@fluentui/react-components';
+import type { Prerequisite, PrerequisiteFix, PrerequisiteState } from '../../core/prerequisites.ts';
+
+const useStyles = makeStyles({
+  row: {
+    listStyleType: 'none',
+    display: 'grid',
+    gridTemplateColumns: '1fr auto',
+    gap: tokens.spacingHorizontalM,
+    alignItems: 'center',
+    padding: tokens.spacingVerticalS,
+    borderBottom: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`,
+  },
+  text: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalXXS },
+  title: { display: 'flex', gap: tokens.spacingHorizontalS, alignItems: 'center' },
+  detail: { color: tokens.colorNeutralForeground2, overflowWrap: 'anywhere' },
+});
+
+const BADGES: Record<
+  PrerequisiteState,
+  { text: string; color: 'success' | 'warning' | 'danger' | 'informative' }
+> = {
+  ok: { text: 'OK', color: 'success' },
+  warning: { text: 'Needs attention', color: 'warning' },
+  missing: { text: 'Missing', color: 'danger' },
+  info: { text: 'Note', color: 'informative' },
+};
+
+export function PrerequisiteRow({
+  item,
+  fixing,
+}: {
+  item: Prerequisite;
+  fixing: PrerequisiteFix | undefined;
+}) {
+  const styles = useStyles();
+  const badge = BADGES[item.state];
+  const fix = item.fix;
+  const running = fix !== undefined && fixing === fix.kind;
+
+  return (
+    <li className={styles.row}>
+      <div className={styles.text}>
+        <div className={styles.title}>
+          <Text weight="semibold">{item.title}</Text>
+          <Badge color={badge.color} appearance="tint">
+            {badge.text}
+          </Badge>
+        </div>
+        <Text className={styles.detail}>{item.detail}</Text>
+      </div>
+      {fix && (
+        <Button
+          appearance={item.state === 'ok' || item.state === 'info' ? 'secondary' : 'primary'}
+          disabled={fixing !== undefined}
+          {...(running ? { icon: <Spinner size="tiny" /> } : {})}
+          aria-label={`${fix.label}: ${item.title}`}
+          onClick={() => void window.installer.fixPrerequisite(fix.kind)}
+        >
+          {fix.label}
+        </Button>
+      )}
+    </li>
+  );
+}

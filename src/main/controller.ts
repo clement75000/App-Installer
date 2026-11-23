@@ -1,11 +1,19 @@
 import { networkInterfaces } from 'node:os';
+import type { BrowserWindow } from 'electron';
 import { GithubReleaseSource } from '../core/github-source.ts';
 import { buildDir, installBuild, readInstallState, rollback } from '../core/install.ts';
 import { serverUrls } from '../core/launch.ts';
 import { isInstallerSupported, latestBuild, type ReleaseIndex } from '../core/releases.ts';
+import type { PrerequisiteFix } from '../core/prerequisites.ts';
 import { settingsSchema } from '../core/state.ts';
-import type { InstallerStatus, ServerStatus, SettingsPatch } from '../shared/ipc.ts';
+import type {
+  InstallerStatus,
+  PrerequisitesStatus,
+  ServerStatus,
+  SettingsPatch,
+} from '../shared/ipc.ts';
 import { RELEASES, type InstallerPaths } from './paths.ts';
+import { checkPrerequisites, fixPrerequisite } from './prerequisites.ts';
 import { ServerProcess } from './server-process.ts';
 import { loadSettings, loadToken, saveSettings, saveToken } from './store.ts';
 
@@ -59,6 +67,7 @@ export class InstallerController {
         installerTooOld: false,
         task: { kind: 'idle' },
         server: { state: 'stopped', urls: [], pairingCode: undefined, error: undefined },
+        prerequisites: { items: undefined, checking: false, fixing: undefined },
         error: undefined,
       },
       publish,
@@ -144,6 +153,7 @@ export class InstallerController {
     await saveSettings(this.paths, settings);
     this.update({ settings });
     if (patch.channel !== undefined) this.refreshLatest();
+    if (patch.port !== undefined || patch.lanAccess !== undefined) void this.checkPrerequisites();
   }
 
   async setToken(token: string | null): Promise<void> {
@@ -151,6 +161,38 @@ export class InstallerController {
     await saveToken(this.paths, trimmed);
     this.token = trimmed ?? undefined;
     this.update({ hasToken: trimmed !== null, error: undefined });
+  }
+
+  async checkPrerequisites(): Promise<void> {
+    if (this.status.prerequisites.checking) return;
+    this.setPrerequisites({ checking: true });
+    try {
+      this.setPrerequisites({ items: await checkPrerequisites(this.status.settings) });
+    } catch (error) {
+      this.update({ error: message(error) });
+    } finally {
+      this.setPrerequisites({ checking: false });
+    }
+  }
+
+  /** Runs a fix, then checks everything again. `chooseWindow` parents the folder picker. */
+  async fixPrerequisite(kind: PrerequisiteFix, chooseWindow?: BrowserWindow): Promise<void> {
+    if (this.status.prerequisites.fixing) return;
+    this.update({ error: undefined });
+    this.setPrerequisites({ fixing: kind });
+    try {
+      const change = await fixPrerequisite(kind, this.status.settings, chooseWindow);
+      if (change) await this.updateSettings(change);
+    } catch (error) {
+      this.update({ error: message(error) });
+    } finally {
+      this.setPrerequisites({ fixing: undefined });
+    }
+    await this.checkPrerequisites();
+  }
+
+  private setPrerequisites(patch: Partial<PrerequisitesStatus>) {
+    this.update({ prerequisites: { ...this.status.prerequisites, ...patch } });
   }
 
   private source(): GithubReleaseSource {

@@ -36,7 +36,7 @@ pnpm dist                               # setup + portable exe in release/ (or u
 
 Layout:
 
-- `src/core/`: pure, tested logic (release index, download source, install/rollback, launch settings)
+- `src/core/`: pure, tested logic (release index, download source, install/rollback, launch settings, prerequisite checks and the MobiFlight install)
 - `src/main/`: Electron main process (controller, server process, settings and encrypted token)
 - `src/preload/`: the `window.installer` bridge
 - `src/renderer/`: the window (React + Fluent UI). Colours come from Fluent tokens; literals live only in `src/renderer/theme.ts`.

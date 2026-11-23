@@ -1,4 +1,5 @@
 import type { AppBuild } from '../core/releases.ts';
+import type { Prerequisite, PrerequisiteFix } from '../core/prerequisites.ts';
 import type { InstallState, Settings } from '../core/state.ts';
 
 /** What the installer is doing with builds right now. */
@@ -9,6 +10,14 @@ export type Task =
   | { kind: 'installing' };
 
 export type ServerState = 'stopped' | 'starting' | 'running' | 'stopping' | 'failed';
+
+export interface PrerequisitesStatus {
+  /** Undefined until the first check finishes. */
+  items: Prerequisite[] | undefined;
+  checking: boolean;
+  /** The fix being run. */
+  fixing: PrerequisiteFix | undefined;
+}
 
 export interface ServerStatus {
   state: ServerState;
@@ -28,6 +37,7 @@ export interface InstallerStatus {
   installerTooOld: boolean;
   task: Task;
   server: ServerStatus;
+  prerequisites: PrerequisitesStatus;
   error: string | undefined;
 }
 
@@ -48,6 +58,8 @@ export interface InstallerApi {
   setToken(token: string | null): Promise<void>;
   openUrl(url: string): Promise<void>;
   openLogs(): Promise<void>;
+  checkPrerequisites(): Promise<void>;
+  fixPrerequisite(kind: PrerequisiteFix): Promise<void>;
 }
 
 export const IPC = {
@@ -62,4 +74,6 @@ export const IPC = {
   setToken: 'installer:set-token',
   openUrl: 'installer:open-url',
   openLogs: 'installer:open-logs',
+  checkPrerequisites: 'installer:check-prerequisites',
+  fixPrerequisite: 'installer:fix-prerequisite',
 } as const;

@@ -7,6 +7,8 @@ export const settingsSchema = z.object({
   port: z.number().int().min(1024).max(65_535).default(4380),
   /** Reachable from the tablet on the local network, or from this PC only. */
   lanAccess: z.boolean().default(true),
+  /** MSFS Community folder chosen by hand; detected from UserCfg.opt when unset. */
+  communityFolder: z.string().min(1).optional(),
 });
 export type Settings = z.infer<typeof settingsSchema>;
 

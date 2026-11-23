@@ -21,6 +21,8 @@ const api: InstallerApi = {
   setToken: (token) => ipcRenderer.invoke(IPC.setToken, token) as Promise<void>,
   openUrl: (url) => ipcRenderer.invoke(IPC.openUrl, url) as Promise<void>,
   openLogs: () => ipcRenderer.invoke(IPC.openLogs) as Promise<void>,
+  checkPrerequisites: () => ipcRenderer.invoke(IPC.checkPrerequisites) as Promise<void>,
+  fixPrerequisite: (kind) => ipcRenderer.invoke(IPC.fixPrerequisite, kind) as Promise<void>,
 };
 
 contextBridge.exposeInMainWorld('installer', api);

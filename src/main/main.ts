@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { app, BrowserWindow, ipcMain, shell } from 'electron';
 import { z } from 'zod';
 import { channelSchema } from '../core/releases.ts';
+import type { PrerequisiteFix } from '../core/prerequisites.ts';
 import { IPC, type InstallerStatus } from '../shared/ipc.ts';
 import { InstallerController } from './controller.ts';
 import { installerPaths } from './paths.ts';
@@ -17,6 +18,14 @@ const settingsPatchSchema = z
     lanAccess: z.boolean(),
   })
   .partial();
+
+const prerequisiteFixSchema = z.enum([
+  'choose-community',
+  'install-mobiflight',
+  'start-simbridge',
+  'get-fbw-installer',
+  'add-firewall-rule',
+] satisfies PrerequisiteFix[]);
 
 function publish(status: InstallerStatus) {
   window?.webContents.send(IPC.status, status);
@@ -68,6 +77,10 @@ function registerIpc(c: InstallerController) {
       await shell.openExternal(parsed.href);
     }
   });
+  ipcMain.handle(IPC.checkPrerequisites, () => c.checkPrerequisites());
+  ipcMain.handle(IPC.fixPrerequisite, (_event, kind: unknown) =>
+    c.fixPrerequisite(prerequisiteFixSchema.parse(kind), window),
+  );
   ipcMain.handle(IPC.openLogs, async () => {
     await shell.openPath(paths.logs);
   });
@@ -86,6 +99,7 @@ if (!app.requestSingleInstanceLock()) {
     registerIpc(controller);
     createWindow();
     void controller.checkForUpdates();
+    void controller.checkPrerequisites();
   });
 
   // The server belongs to the installer: closing the window stops it.

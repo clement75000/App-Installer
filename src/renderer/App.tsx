@@ -1,5 +1,6 @@
 import {
   FluentProvider,
+  Link,
   makeStyles,
   MessageBar,
   MessageBarBody,
@@ -12,7 +13,9 @@ import {
   webLightTheme,
 } from '@fluentui/react-components';
 import { useState } from 'react';
+import type { InstallerStatus } from '../shared/ipc.ts';
 import { HomePage } from './pages/HomePage.tsx';
+import { PrerequisitesPage } from './pages/PrerequisitesPage.tsx';
 import { SettingsPage } from './pages/SettingsPage.tsx';
 import { useInstallerStatus, usePrefersDark } from './useInstaller.ts';
 
@@ -43,7 +46,13 @@ const useStyles = makeStyles({
   },
 });
 
-type Page = 'home' | 'settings';
+type Page = 'home' | 'prerequisites' | 'settings';
+const PAGES: readonly Page[] = ['home', 'prerequisites', 'settings'];
+const isPage = (value: unknown): value is Page => PAGES.some((page) => page === value);
+
+const needsAttention = (status: InstallerStatus) =>
+  status.prerequisites.items?.filter((item) => item.state === 'missing' || item.state === 'warning')
+    .length ?? 0;
 
 export function App() {
   const styles = useStyles();
@@ -61,10 +70,11 @@ export function App() {
           <TabList
             selectedValue={page}
             onTabSelect={(_event, data) => {
-              setPage(data.value === 'settings' ? 'settings' : 'home');
+              if (isPage(data.value)) setPage(data.value);
             }}
           >
             <Tab value="home">Home</Tab>
+            <Tab value="prerequisites">Prerequisites</Tab>
             <Tab value="settings">Settings</Tab>
           </TabList>
         </header>
@@ -75,7 +85,24 @@ export function App() {
             </MessageBar>
           )}
           {!status && <Spinner label="Loading…" />}
+          {status && page === 'home' && needsAttention(status) > 0 && (
+            <MessageBar intent="warning">
+              <MessageBarBody>
+                {needsAttention(status) === 1
+                  ? '1 prerequisite needs attention.'
+                  : `${String(needsAttention(status))} prerequisites need attention.`}{' '}
+                <Link
+                  onClick={() => {
+                    setPage('prerequisites');
+                  }}
+                >
+                  Open Prerequisites
+                </Link>
+              </MessageBarBody>
+            </MessageBar>
+          )}
           {status && page === 'home' && <HomePage status={status} />}
+          {status && page === 'prerequisites' && <PrerequisitesPage status={status} />}
           {status && page === 'settings' && <SettingsPage status={status} />}
         </main>
       </div>

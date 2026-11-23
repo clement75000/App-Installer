@@ -1,0 +1,251 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { z } from 'zod';
+
+export const PACKAGES = {
+  mobiflight: 'mobiflight-event-module',
+  a32nx: 'flybywire-aircraft-a320-neo',
+  simbridge: 'flybywire-externaltools-simbridge',
+} as const;
+export const SIMBRIDGE_EXE = 'fbw-simbridge.exe';
+export const FIREWALL_RULE = 'Remote Cockpit';
+
+export interface SimInstall {
+  /** e.g. "MSFS 2020 (Steam)" */
+  name: string;
+  community: string;
+}
+
+interface UserCfgLocation {
+  name: string;
+  path: string;
+}
+
+/** Where each MSFS edition keeps UserCfg.opt, which names its packages folder. */
+export function userCfgLocations(env: { LOCALAPPDATA?: string; APPDATA?: string }) {
+  const locations: UserCfgLocation[] = [];
+  const store = (pkg: string) =>
+    env.LOCALAPPDATA ? join(env.LOCALAPPDATA, 'Packages', pkg, 'LocalCache', 'UserCfg.opt') : '';
+  const steam = (folder: string) => (env.APPDATA ? join(env.APPDATA, folder, 'UserCfg.opt') : '');
+  locations.push(
+    { name: 'MSFS 2024 (Microsoft Store)', path: store('Microsoft.Limitless_8wekyb3d8bbwe') },
+    { name: 'MSFS 2024 (Steam)', path: steam('Microsoft Flight Simulator 2024') },
+    { name: 'MSFS 2020 (Microsoft Store)', path: store('Microsoft.FlightSimulator_8wekyb3d8bbwe') },
+    { name: 'MSFS 2020 (Steam)', path: steam('Microsoft Flight Simulator') },
+  );
+  return locations.filter((location) => location.path !== '');
+}
+
+/** `InstalledPackagesPath "F:\Games\FS2020\Packages"` → `F:\Games\FS2020\Packages`. */
+export function parseInstalledPackagesPath(userCfg: string): string | undefined {
+  return /^\s*InstalledPackagesPath\s+"([^"]+)"/m.exec(userCfg)?.[1];
+}
+
+type ReadText = (path: string) => Promise<string | undefined>;
+const readText: ReadText = (path) => readFile(path, 'utf8').catch(() => undefined);
+
+export async function findSimInstalls(
+  env: { LOCALAPPDATA?: string; APPDATA?: string },
+  read: ReadText = readText,
+): Promise<SimInstall[]> {
+  const installs: SimInstall[] = [];
+  for (const location of userCfgLocations(env)) {
+    const text = await read(location.path);
+    const packages = text === undefined ? undefined : parseInstalledPackagesPath(text);
+    if (packages) installs.push({ name: location.name, community: join(packages, 'Community') });
+  }
+  return installs;
+}
+
+const manifestSchema = z.object({ package_version: z.string() });
+
+/** Version of a package in the Community folder, or undefined when it isn't there. */
+export async function packageVersion(
+  community: string,
+  pkg: string,
+  read: ReadText = readText,
+): Promise<string | undefined> {
+  const text = await read(join(community, pkg, 'manifest.json'));
+  if (text === undefined) return undefined;
+  try {
+    const parsed = manifestSchema.safeParse(JSON.parse(text));
+    return parsed.success ? parsed.data.package_version : 'unknown version';
+  } catch {
+    return 'unknown version';
+  }
+}
+
+export type PrerequisiteId = 'community' | 'mobiflight' | 'simbridge' | 'a32nx' | 'firewall';
+export type PrerequisiteState = 'ok' | 'missing' | 'warning' | 'info';
+export type PrerequisiteFix =
+  | 'choose-community'
+  | 'install-mobiflight'
+  | 'start-simbridge'
+  | 'get-fbw-installer'
+  | 'add-firewall-rule';
+
+export interface Prerequisite {
+  id: PrerequisiteId;
+  title: string;
+  state: PrerequisiteState;
+  detail: string;
+  fix?: { kind: PrerequisiteFix; label: string };
+}
+
+/** Everything the checks found; gathered by the main process. */
+export interface PrerequisiteFacts {
+  community: { path: string; source: string } | undefined;
+  mobiflight: string | undefined;
+  mobiflightLatest: string | undefined;
+  simbridgeInstalled: string | undefined;
+  simbridgeRunning: boolean;
+  a32nx: string | undefined;
+  lanAccess: boolean;
+  port: number;
+  /** Port of the existing firewall rule, or undefined when there is none. */
+  firewallPort: number | undefined;
+}
+
+const fbwFix = { kind: 'get-fbw-installer', label: 'Get the FlyByWire installer' } as const;
+
+export function evaluatePrerequisites(facts: PrerequisiteFacts): Prerequisite[] {
+  const items: Prerequisite[] = [];
+  const { community } = facts;
+
+  items.push(
+    community
+      ? {
+          id: 'community',
+          title: 'MSFS Community folder',
+          state: 'ok',
+          detail: `${community.path} (${community.source})`,
+          fix: { kind: 'choose-community', label: 'Change' },
+        }
+      : {
+          id: 'community',
+          title: 'MSFS Community folder',
+          state: 'missing',
+          detail: 'Microsoft Flight Simulator was not found. Choose its Community folder.',
+          fix: { kind: 'choose-community', label: 'Choose folder' },
+        },
+  );
+  if (!community) return [...items, firewallItem(facts)];
+
+  const installMobiflight = { kind: 'install-mobiflight', label: 'Install' } as const;
+  if (!facts.mobiflight) {
+    items.push({
+      id: 'mobiflight',
+      title: 'MobiFlight WASM module',
+      state: 'missing',
+      detail: 'Needed to read and set the A32NX switches and lights.',
+      fix: installMobiflight,
+    });
+  } else {
+    const outdated =
+      facts.mobiflightLatest !== undefined && facts.mobiflightLatest !== facts.mobiflight;
+    items.push({
+      id: 'mobiflight',
+      title: 'MobiFlight WASM module',
+      state: outdated ? 'warning' : 'ok',
+      detail: outdated
+        ? `Version ${facts.mobiflight} is installed; ${facts.mobiflightLatest ?? ''} is available.`
+        : `Version ${facts.mobiflight}.`,
+      ...(outdated ? { fix: { kind: 'install-mobiflight', label: 'Update' } } : {}),
+    });
+  }
+
+  if (facts.simbridgeRunning) {
+    items.push({ id: 'simbridge', title: 'FlyByWire SimBridge', state: 'ok', detail: 'Running.' });
+  } else if (facts.simbridgeInstalled) {
+    items.push({
+      id: 'simbridge',
+      title: 'FlyByWire SimBridge',
+      state: 'warning',
+      detail: `Version ${facts.simbridgeInstalled} is installed but not running. Needed for the MCDU, the flight plan and terrain.`,
+      fix: { kind: 'start-simbridge', label: 'Start SimBridge' },
+    });
+  } else {
+    items.push({
+      id: 'simbridge',
+      title: 'FlyByWire SimBridge',
+      state: 'missing',
+      detail:
+        'Install it with the FlyByWire installer. Needed for the MCDU, the flight plan and terrain.',
+      fix: fbwFix,
+    });
+  }
+
+  items.push(
+    facts.a32nx
+      ? { id: 'a32nx', title: 'FlyByWire A32NX', state: 'ok', detail: `Version ${facts.a32nx}.` }
+      : {
+          id: 'a32nx',
+          title: 'FlyByWire A32NX',
+          state: 'info',
+          detail:
+            'Not found in this Community folder. Remote Cockpit currently supports the A32NX.',
+          fix: fbwFix,
+        },
+  );
+
+  return [...items, firewallItem(facts)];
+}
+
+function firewallItem(facts: PrerequisiteFacts): Prerequisite {
+  const title = 'Windows Firewall';
+  if (!facts.lanAccess) {
+    return {
+      id: 'firewall',
+      title,
+      state: 'ok',
+      detail: 'Not needed: Remote Cockpit only accepts connections from this PC.',
+    };
+  }
+  const fix = { kind: 'add-firewall-rule', label: 'Allow (asks for administrator)' } as const;
+  if (facts.firewallPort === undefined) {
+    return {
+      id: 'firewall',
+      title,
+      state: 'warning',
+      detail: `No rule lets the tablet reach port ${String(facts.port)}. Windows may block it.`,
+      fix,
+    };
+  }
+  if (facts.firewallPort !== facts.port) {
+    return {
+      id: 'firewall',
+      title,
+      state: 'warning',
+      detail: `The rule allows port ${String(facts.firewallPort)}, but Remote Cockpit uses ${String(facts.port)}.`,
+      fix,
+    };
+  }
+  return {
+    id: 'firewall',
+    title,
+    state: 'ok',
+    detail: `Port ${String(facts.port)} is allowed on private networks.`,
+  };
+}
+
+/** PowerShell that prints the rule's port, or nothing when there is no rule. */
+export const FIREWALL_QUERY = `Get-NetFirewallRule -DisplayName '${FIREWALL_RULE}' -ErrorAction SilentlyContinue | Get-NetFirewallPortFilter | Select-Object -ExpandProperty LocalPort`;
+
+/** PowerShell (run elevated) that replaces the rule with one for `port`. */
+export function firewallScript(port: number): string {
+  return [
+    `Remove-NetFirewallRule -DisplayName '${FIREWALL_RULE}' -ErrorAction SilentlyContinue`,
+    `New-NetFirewallRule -DisplayName '${FIREWALL_RULE}' -Direction Inbound -Action Allow -Protocol TCP -LocalPort ${String(port)} -Profile Private,Domain`,
+  ].join('; ');
+}
+
+/** The first port printed by FIREWALL_QUERY. */
+export function parseFirewallPort(output: string): number | undefined {
+  const match = /^\s*(\d+)\s*$/m.exec(output);
+  return match?.[1] === undefined ? undefined : Number(match[1]);
+}
+
+/** `-EncodedCommand` form: UTF-16LE base64, so nothing needs quoting. */
+export function encodePowerShell(script: string): string {
+  return Buffer.from(script, 'utf16le').toString('base64');
+}
