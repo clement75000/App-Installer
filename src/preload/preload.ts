@@ -25,7 +25,7 @@ const api: InstallerApi = {
   checkPrerequisites: (appId) => call(IPC.checkPrerequisites, appId),
   fixPrerequisite: (appId, kind) => call(IPC.fixPrerequisite, appId, kind),
   openLogs: (appId) => call(IPC.openLogs, appId),
-  setToken: (token) => call(IPC.setToken, token),
+  setToken: (appId, token) => call(IPC.setToken, appId, token),
   openUrl: (url) => call(IPC.openUrl, url),
 };
 

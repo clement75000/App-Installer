@@ -33,6 +33,7 @@ describe('paths', () => {
     expect(appPaths(paths, 'a')).toEqual({
       root: join('L', 'apps', 'a'),
       data: join('L', 'apps', 'a', 'data'),
+      token: join('L', 'apps', 'a', 'github-token.bin'),
       log: join('L', 'logs', 'a.log'),
     });
   });

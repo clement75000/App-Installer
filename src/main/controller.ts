@@ -4,15 +4,11 @@ import { appSettingsSchema, settingsSchema, type Settings } from '../core/state.
 import type { AppSettingsPatch, InstallerStatus } from '../shared/ipc.ts';
 import { AppController, type SharedContext } from './app-controller.ts';
 import { PRODUCT } from './product.ts';
-import { loadSettings, loadToken, saveSettings, saveToken } from './store.ts';
+import { loadSettings, saveSettings } from './store.ts';
 
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
-
-/** Owns the installer-wide state (settings, token) and one AppController per catalog app. */
+/** Owns the installer-wide settings and one AppController per catalog app. */
 export class InstallerController {
   private settings: Settings;
-  private token: string | undefined;
-  private error: string | undefined;
   private readonly apps = new Map<string, AppController>();
   private readonly paths: InstallerPaths;
   private readonly installerVersion: string;
@@ -41,11 +37,9 @@ export class InstallerController {
       await loadSettings(paths),
       publish,
     );
-    controller.token = await loadToken(paths);
     const shared: SharedContext = {
       installerVersion,
       settings: () => controller.settings,
-      token: () => controller.token,
       setCommunityFolder: (communityFolder) =>
         controller.saveSettings({ ...controller.settings, communityFolder }),
       changed: () => {
@@ -77,8 +71,6 @@ export class InstallerController {
       installerVersion: this.installerVersion,
       apps,
       selectedApp: selected?.id ?? '',
-      hasToken: this.token !== undefined,
-      error: this.error,
     };
   }
 
@@ -98,18 +90,6 @@ export class InstallerController {
       apps: { ...this.settings.apps, [appId]: appSettings },
     });
     if (patch.port !== undefined || patch.lanAccess !== undefined) void app.checkPrerequisites();
-  }
-
-  async setToken(token: string | null): Promise<void> {
-    try {
-      const trimmed = token?.trim() || null;
-      await saveToken(this.paths, trimmed);
-      this.token = trimmed ?? undefined;
-      this.error = undefined;
-    } catch (error) {
-      this.error = message(error);
-    }
-    this.changed();
   }
 
   async stopAll(): Promise<void> {

@@ -10,32 +10,26 @@ import {
   tokens,
 } from '@fluentui/react-components';
 import { useState } from 'react';
-import type { InstallerStatus } from '../../shared/ipc.ts';
+import type { AppStatus } from '../../shared/ipc.ts';
 import { TOKEN_HELP_URL } from '../../shared/links.ts';
 
 const useStyles = makeStyles({
   row: { display: 'flex', gap: tokens.spacingHorizontalM, alignItems: 'end', flexWrap: 'wrap' },
 });
 
-/** Settings shared by every app: the GitHub token for private releases. */
-export function InstallerSettingsPage({ status }: { status: InstallerStatus }) {
+/** The GitHub token used to download this app's builds while they are private. */
+export function GitHubAccessCard({ app }: { app: AppStatus }) {
   const styles = useStyles();
   const [token, setToken] = useState('');
-
-  const save = async () => {
-    await window.installer.setToken(token);
-    setToken('');
-    await Promise.all(status.apps.map((app) => window.installer.checkForUpdates(app.id)));
-  };
 
   return (
     <Card>
       <CardHeader
         header={<Text weight="semibold">GitHub access</Text>}
-        description="Private builds need a GitHub token that can read the repositories they are published in. It is stored encrypted for your Windows account and used for every app."
+        description={`While ${app.name} builds are private, a GitHub token that can read them is needed. It is used for this app only and stored encrypted for your Windows account.`}
       />
       <Text>
-        {status.hasToken ? 'A token is saved.' : 'No token saved.'}{' '}
+        {app.hasToken ? 'A token is saved.' : 'No token saved.'}{' '}
         <Link onClick={() => void window.installer.openUrl(TOKEN_HELP_URL)}>
           How to create a token
         </Link>
@@ -50,11 +44,18 @@ export function InstallerSettingsPage({ status }: { status: InstallerStatus }) {
             }}
           />
         </Field>
-        <Button appearance="primary" disabled={!token.trim()} onClick={() => void save()}>
+        <Button
+          appearance="primary"
+          disabled={!token.trim()}
+          onClick={() => {
+            void window.installer.setToken(app.id, token);
+            setToken('');
+          }}
+        >
           Save token
         </Button>
-        {status.hasToken && (
-          <Button onClick={() => void window.installer.setToken(null)}>Remove token</Button>
+        {app.hasToken && (
+          <Button onClick={() => void window.installer.setToken(app.id, null)}>Remove token</Button>
         )}
       </div>
     </Card>

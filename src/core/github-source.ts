@@ -115,12 +115,12 @@ export function describeFailure(response: Response, options: ReleaseSourceOption
   }
   if (!options.token) {
     return status === 404
-      ? `Builds not found. ${repo} is private: add a GitHub token in Installer settings.`
+      ? `Builds not found. ${repo} is private: add a GitHub token in the app's Settings.`
       : `GitHub answered HTTP ${String(status)}.`;
   }
   switch (status) {
     case 401:
-      return 'The GitHub token is invalid or has expired. Create a new one and save it in Installer settings.';
+      return "The GitHub token is invalid or has expired. Create a new one and save it in the app's Settings.";
     case 403:
       return `The GitHub token can't read ${repo}. Give it Contents: Read-only on that repository.`;
     case 404:

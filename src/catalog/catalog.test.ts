@@ -25,6 +25,15 @@ describe('catalog', () => {
     }
   });
 
+  it('gives every app its own CI secrets', () => {
+    const secrets = APPS.flatMap((app) => [
+      app.build.sourceTokenSecret,
+      ...(app.build.publishTokenSecret ? [app.build.publishTokenSecret] : []),
+    ]);
+    expect(new Set(secrets).size).toBe(secrets.length);
+    for (const secret of secrets) expect(secret).toMatch(/^[A-Z][A-Z0-9_]*$/);
+  });
+
   it('finds apps by id', () => {
     expect(findApp('remote-cockpit')).toBe(remoteCockpit);
     expect(findApp('nope')).toBeUndefined();

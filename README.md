@@ -21,8 +21,8 @@ To add an app, see [docs/adding-an-app.md](docs/adding-an-app.md).
 
 ## Setup
 
-- [Set up the app repository token](docs/app-repo-token.md), needed while an app's repository is private.
-- [Give the installer access to the builds](docs/installer-token.md): the token each user saves in the installer while the builds are private.
+- [Set up an app repository token](docs/app-repo-token.md): one Actions secret per app, needed while its repository is private.
+- [Give the installer access to the builds](docs/installer-token.md): the token each user saves for each app while its builds are private.
 - [Automatic builds on push](docs/auto-build.md), opt-in and off by default.
 
 ## Development
@@ -42,7 +42,7 @@ Layout:
 
 - `src/catalog/`: the apps the installer offers
 - `src/core/`: pure, tested logic (app definition, release index, download source, install/rollback, launch, settings and paths, prerequisite checks, the MobiFlight install)
-- `src/main/`: Electron main process (one controller per app, server process, settings and encrypted token)
+- `src/main/`: Electron main process (one controller per app, server process, settings and each app's encrypted token)
 - `src/preload/`: the `window.installer` bridge
 - `src/renderer/`: the window (React + Fluent UI). Colours come from Fluent tokens; literals live only in `src/renderer/theme.ts`.
 - `scripts/`: packaging, the CI plan and the index update
@@ -51,7 +51,8 @@ The installer keeps everything in `%LOCALAPPDATA%\AppInstaller`:
 
 - `apps/<app>/versions/` (current and previous build) and `apps/<app>/install.json`
 - `apps/<app>/data/` (the app's own data; for Remote Cockpit, the pairings)
-- `logs/<app>.log`, `settings.json` and the encrypted GitHub token
+- `apps/<app>/github-token.bin` (the app's encrypted GitHub token)
+- `logs/<app>.log` and `settings.json`
 
 The installer's name and data folder are set in [src/main/product.ts](src/main/product.ts), `package.json` (`productName`) and `electron-builder.yml`.
 

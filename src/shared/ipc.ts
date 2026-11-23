@@ -41,6 +41,8 @@ export interface AppStatus {
   task: Task;
   server: ServerStatus;
   prerequisites: PrerequisitesStatus;
+  /** Whether a GitHub token is saved for this app. */
+  hasToken: boolean;
   error: string | undefined;
 }
 
@@ -50,9 +52,6 @@ export interface InstallerStatus {
   installerVersion: string;
   apps: AppStatus[];
   selectedApp: string;
-  hasToken: boolean;
-  /** For installer-wide actions (token…); app actions report on their app. */
-  error: string | undefined;
 }
 
 /** Settings to change; missing or undefined fields keep their value. */
@@ -72,8 +71,11 @@ export interface InstallerApi {
   checkPrerequisites(appId: string): Promise<void>;
   fixPrerequisite(appId: string, kind: PrerequisiteFix): Promise<void>;
   openLogs(appId: string): Promise<void>;
-  /** Saves (or with null, removes) the GitHub token, encrypted with the Windows user account. */
-  setToken(token: string | null): Promise<void>;
+  /**
+   * Saves (or with null, removes) the GitHub token used to download this app's builds,
+   * encrypted with the Windows user account.
+   */
+  setToken(appId: string, token: string | null): Promise<void>;
   openUrl(url: string): Promise<void>;
 }
 

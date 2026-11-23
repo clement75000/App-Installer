@@ -1,8 +1,6 @@
 import { Badge, Button, makeStyles, Text, tokens } from '@fluentui/react-components';
 import type { AppStatus, InstallerStatus } from '../../shared/ipc.ts';
 
-export type View = 'app' | 'settings';
-
 const useStyles = makeStyles({
   sidebar: {
     display: 'flex',
@@ -22,22 +20,18 @@ const useStyles = makeStyles({
   },
   item: { listStyleType: 'none' },
   appButton: { width: '100%', justifyContent: 'space-between' },
-  footer: {
-    marginTop: 'auto',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: tokens.spacingVerticalXS,
-  },
+  version: { marginTop: 'auto', padding: tokens.spacingHorizontalS },
 });
 
 function appBadge(app: AppStatus) {
   if (app.server.state === 'running') return <Badge color="success">Running</Badge>;
-  if (!app.installed.current)
+  if (!app.installed.current) {
     return (
       <Badge color="informative" appearance="outline">
         Not installed
       </Badge>
     );
+  }
   if (app.latest && app.latest.version !== app.installed.current.version) {
     return <Badge color="brand">Update</Badge>;
   }
@@ -46,14 +40,10 @@ function appBadge(app: AppStatus) {
 
 export function Sidebar({
   status,
-  view,
   onSelectApp,
-  onOpenSettings,
 }: {
   status: InstallerStatus;
-  view: View;
   onSelectApp: (appId: string) => void;
-  onOpenSettings: () => void;
 }) {
   const styles = useStyles();
   return (
@@ -63,7 +53,7 @@ export function Sidebar({
       </Text>
       <ul className={styles.list}>
         {status.apps.map((app) => {
-          const current = view === 'app' && app.id === status.selectedApp;
+          const current = app.id === status.selectedApp;
           return (
             <li key={app.id} className={styles.item}>
               <Button
@@ -81,16 +71,9 @@ export function Sidebar({
           );
         })}
       </ul>
-      <div className={styles.footer}>
-        <Button
-          appearance={view === 'settings' ? 'primary' : 'subtle'}
-          aria-current={view === 'settings' ? 'page' : undefined}
-          onClick={onOpenSettings}
-        >
-          Installer settings
-        </Button>
-        <Text size={200}>Version {status.installerVersion}</Text>
-      </div>
+      <Text size={200} className={styles.version}>
+        Version {status.installerVersion}
+      </Text>
     </nav>
   );
 }

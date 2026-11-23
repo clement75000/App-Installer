@@ -14,27 +14,27 @@ export async function saveSettings(paths: InstallerPaths, settings: Settings): P
   await writeFile(paths.settings, `${JSON.stringify(settings, null, 2)}\n`);
 }
 
-/** The GitHub token, encrypted with the Windows user account (DPAPI via safeStorage). */
-export async function loadToken(paths: InstallerPaths): Promise<string | undefined> {
-  const data = await readFile(paths.token).catch(() => undefined);
+/** An app's GitHub token, encrypted with the Windows user account (DPAPI via safeStorage). */
+export async function loadToken(file: string): Promise<string | undefined> {
+  const data = await readFile(file).catch(() => undefined);
   if (!data || !(await safeStorage.isAsyncEncryptionAvailable())) return undefined;
   try {
     const { result, shouldReEncrypt } = await safeStorage.decryptStringAsync(data);
-    if (shouldReEncrypt) await saveToken(paths, result);
+    if (shouldReEncrypt) await saveToken(file, result);
     return result;
   } catch {
     return undefined;
   }
 }
 
-export async function saveToken(paths: InstallerPaths, token: string | null): Promise<void> {
+export async function saveToken(file: string, token: string | null): Promise<void> {
   if (!token) {
-    await rm(paths.token, { force: true });
+    await rm(file, { force: true });
     return;
   }
   if (!(await safeStorage.isAsyncEncryptionAvailable())) {
     throw new Error('Windows cannot encrypt the token.');
   }
-  await mkdir(dirname(paths.token), { recursive: true });
-  await writeFile(paths.token, await safeStorage.encryptStringAsync(token));
+  await mkdir(dirname(file), { recursive: true });
+  await writeFile(file, await safeStorage.encryptStringAsync(token));
 }

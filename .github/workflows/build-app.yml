@@ -76,15 +76,15 @@ jobs:
         with:
           repository: ${{ matrix.repo }}
           ref: ${{ matrix.ref }}
-          # Needed for private app repositories (docs/app-repo-token.md).
-          token: ${{ secrets.APP_REPO_TOKEN || github.token }}
+          # The app's own read token, named in its catalog entry (docs/app-repo-token.md).
+          token: ${{ secrets[matrix.sourceTokenSecret] || github.token }}
           path: source
           fetch-depth: 0
 
       - name: Work out the version
         id: version
         env:
-          GH_TOKEN: ${{ secrets.RELEASES_TOKEN || github.token }}
+          GH_TOKEN: ${{ secrets[matrix.publishTokenSecret] || github.token }}
           FORCE: ${{ inputs.force }}
         run: |
           sha=$(git -C source rev-parse --short=7 HEAD)
@@ -140,8 +140,7 @@ jobs:
       group: publish-index
       cancel-in-progress: false
     env:
-      # Publishing to another repository than this one needs RELEASES_TOKEN (Contents: write).
-      GH_TOKEN: ${{ secrets.RELEASES_TOKEN || github.token }}
+      WORKFLOW_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -157,6 +156,10 @@ jobs:
           path: builds
 
       - name: Publish builds and update each app's releases.json
+        env:
+          # Each app publishes with its own token, named by publishTokenSecret in its catalog entry.
+          # Secrets are masked in the log.
+          SECRETS: ${{ toJSON(secrets) }}
         run: |
           shopt -s nullglob
           infos=(builds/*/build-info.json)
@@ -170,6 +173,14 @@ jobs:
             prefix=$(jq -r .tagPrefix "$plan")
             index_tag=$(jq -r .indexTag "$plan")
             source_repo=$(jq -r .repo "$plan")
+            secret=$(jq -r .publishTokenSecret "$plan")
+            if [ -n "$secret" ]; then
+              GH_TOKEN=$(jq -r --arg name "$secret" '.[$name] // empty' <<< "$SECRETS")
+              [ -n "$GH_TOKEN" ] || { echo "::error::secret $secret for $app is not set"; exit 1; }
+            else
+              GH_TOKEN=$WORKFLOW_TOKEN
+            fi
+            export GH_TOKEN
             version=$(jq -r .version "$info")
             channel=$(jq -r .channel "$info")
             commit=$(jq -r .commit "$info")

@@ -1,10 +1,10 @@
-# Set up the app repository token
+# Set up an app repository token
 
-The build workflow (`build-app.yml`) checks out [Remote-Cockpit](https://github.com/clement75000/Remote-Cockpit). That repository is private, so the workflow needs a read-only token for it, saved in this repository as the Actions secret `APP_REPO_TOKEN`.
+The build workflow (`build-app.yml`) checks out each app's source repository. While a repository is private, the workflow needs a read-only token for it. **Each app has its own token and its own Actions secret**, named by `build.sourceTokenSecret` in its catalog entry ([src/catalog](../src/catalog/)).
+
+For Remote Cockpit, the secret is `APP_REPO_TOKEN` and the token reads [Remote-Cockpit](https://github.com/clement75000/Remote-Cockpit). The steps below use it as the example; for another app, use its repository and its secret name.
 
 Once Remote-Cockpit is public, the token is no longer needed. You can then delete both the token and the secret.
-
-When another private app is added to the catalog, edit this token and add that app's repository under **Repository access**: one token covers every app.
 
 ## 1. Create the token
 
