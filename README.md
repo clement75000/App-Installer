@@ -14,7 +14,7 @@ This repository is private for now.
 
 1. [`build-app.yml`](.github/workflows/build-app.yml) checks out Remote Cockpit at `main` or `dev`, builds it, and packages the server, the web app and a portable Node into a zip. It runs only when started by hand, or when Remote Cockpit's optional trigger fires (off by default). Each build becomes a release `app-<channel>-<commit count>-<sha>`; the newest 5 per channel are kept. Locally: `node scripts/package-app.ts --app <built Remote-Cockpit checkout> --channel stable`.
 2. The builds are listed in `releases.json`, an asset of the `index` release. Its schema in [src/core/releases.ts](src/core/releases.ts) is the only contract between the build workflow and the installer.
-3. The installer (Electron, planned) reads `releases.json`, downloads the build, checks its sha256, installs it under `%LOCALAPPDATA%\RemoteCockpit\versions\<version>` and runs it.
+3. The installer (Electron, in `src/`) reads `releases.json`, downloads the build, checks its sha256, installs it under `%LOCALAPPDATA%\RemoteCockpit\versions\<version>` and runs it.
 
 ## Setup
 
@@ -27,7 +27,21 @@ Use Node 24 (see `.nvmrc`) and the pnpm version pinned in `package.json`.
 
 ```sh
 pnpm install
+node node_modules/electron/install.js   # once: downloads the Electron binary
 pnpm lint && pnpm typecheck && pnpm test
+pnpm start                              # build and open the installer window
+pnpm dist                               # setup + portable exe in release/ (or use the Build installer workflow)
 ```
+
+Layout:
+
+- `src/core/`: pure, tested logic (release index, download source, install/rollback, launch settings)
+- `src/main/`: Electron main process (controller, server process, settings and encrypted token)
+- `src/preload/`: the `window.installer` bridge
+- `src/renderer/`: the window (React + Fluent UI). Colours come from Fluent tokens; literals live only in `src/renderer/theme.ts`.
+
+The installer keeps everything in `%LOCALAPPDATA%\RemoteCockpit`: `versions/` (current and previous build), `data/` (the server's data, including pairings), `logs/`, `settings.json` and the encrypted GitHub token.
+
+To release the installer, bump `version` in `package.json` and push a tag `installer-v<version>`.
 
 Commits use Conventional Commits with a scope, for example `feat(core): …`.

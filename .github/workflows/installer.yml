@@ -1,0 +1,54 @@
+# Builds the installer (NSIS setup + portable exe).
+# - Run by hand: the exes are kept as a workflow artifact for testing.
+# - Push a tag `installer-vX.Y.Z` (matching package.json "version"): also published as a release.
+name: Build installer
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['installer-v*']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint && pnpm typecheck && pnpm test
+
+      - name: Check the tag matches package.json
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          version=$(node -p "require('./package.json').version")
+          [ "${GITHUB_REF_NAME}" = "installer-v$version" ] || {
+            echo "::error::tag ${GITHUB_REF_NAME} does not match package.json version $version"
+            exit 1
+          }
+
+      - run: pnpm dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer
+          path: release/*.exe
+          retention-days: 14
+
+      - name: Publish the release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" release/remote-cockpit-installer-*.exe \
+            --title "Remote Cockpit Installer ${GITHUB_REF_NAME#installer-v}" \
+            --notes "Run the setup, or the portable exe without installing." --latest

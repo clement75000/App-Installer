@@ -1,0 +1,26 @@
+appId: com.remotecockpit.installer
+productName: Remote Cockpit
+copyright: Remote Cockpit contributors
+directories:
+  output: release
+files:
+  - dist/**/*
+  - '!dist/**/*.map'
+  - package.json
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+    - target: portable
+      arch: [x64]
+nsis:
+  artifactName: remote-cockpit-installer-${version}-setup.${ext}
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  shortcutName: Remote Cockpit
+  # Uninstalling the installer keeps builds, settings and pairing data in %LOCALAPPDATA%.
+  deleteAppDataOnUninstall: false
+portable:
+  artifactName: remote-cockpit-installer-${version}-portable.${ext}

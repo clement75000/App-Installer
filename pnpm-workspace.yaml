@@ -1,0 +1,5 @@
+# pnpm blocks dependency build scripts by default; allow only what we need.
+allowBuilds:
+  electron: true
+  esbuild: true
+  electron-winstaller: false
