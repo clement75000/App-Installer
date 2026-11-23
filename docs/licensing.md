@@ -6,15 +6,6 @@ Status: design note, nothing built yet. Each catalog entry has an `access` field
 
 The builds are GitHub releases in a private repository. One installer-wide GitHub token, saved in **Installer settings**, opens them (see [installer-token.md](installer-token.md)). Once the repository is public, no token is needed.
 
-A GitHub token grants access to **repositories**, not to apps. Anyone who can download one app published in a repository can download every app published there. It controls who can reach the repository during the private phase; it does not decide who may install which app.
-
-## Why the installer alone can't restrict apps
-
-The installer runs on the user's PC: any check it makes can be read, patched or skipped, and a downloaded zip can be copied. Restricting an app needs:
-
-1. **The server to decide who gets the build**, and
-2. **the app to check its own license** when it starts.
-
 ## Planned: `license`
 
 ```text
