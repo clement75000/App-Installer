@@ -7,20 +7,15 @@ files:
   - dist/**/*
   - '!dist/**/*.map'
   - package.json
+# The installer is not code-signed. Smart App Control lets unsigned files through only when
+# Microsoft already knows them, so App Installer.exe must stay byte-for-byte Electron's official
+# electron.exe (only renamed): no icon or version info written into it (signAndEditExecutable)
+# and no asar archive, whose integrity hash would also be written into it.
+asar: false
 win:
+  signAndEditExecutable: false
   target:
-    - target: nsis
+    - target: zip
       arch: [x64]
-    - target: portable
-      arch: [x64]
-nsis:
-  artifactName: app-installer-${version}-setup.${ext}
-  oneClick: false
-  perMachine: false
-  allowToChangeInstallationDirectory: true
-  createDesktopShortcut: true
-  shortcutName: App Installer
-  # Uninstalling keeps the apps, their data and the settings in %LOCALAPPDATA%\AppInstaller.
-  deleteAppDataOnUninstall: false
-portable:
-  artifactName: app-installer-${version}-portable.${ext}
+  # A setup .exe would be an unsigned, unknown file and blocked, hence a zip.
+  artifactName: app-installer-${version}-win-x64.${ext}

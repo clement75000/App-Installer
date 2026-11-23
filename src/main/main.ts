@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { addStartMenuShortcut } from './shortcut.ts';
 import { app, BrowserWindow, ipcMain, shell } from 'electron';
 import { z } from 'zod';
 import { installerPaths } from '../core/paths.ts';
@@ -114,6 +115,7 @@ if (!app.requestSingleInstanceLock()) {
     controller = await InstallerController.create(paths, app.getVersion(), publish);
     registerIpc(controller);
     createWindow();
+    addStartMenuShortcut();
     for (const appController of controller.all()) {
       void appController.checkForUpdates();
       void appController.checkPrerequisites();

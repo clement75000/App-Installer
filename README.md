@@ -34,7 +34,7 @@ pnpm install
 node node_modules/electron/install.js   # once: downloads the Electron binary
 pnpm lint && pnpm typecheck && pnpm test
 pnpm start                              # build and open the installer window
-pnpm dist                               # setup + portable exe in release/ (or use the Build installer workflow)
+pnpm dist                               # release/app-installer-<version>-win-x64.zip (or use the Build installer workflow)
 node scripts/package-app.ts --app remote-cockpit --source <built checkout> --channel stable
 ```
 
@@ -54,6 +54,8 @@ The installer keeps everything in `%LOCALAPPDATA%\AppInstaller`:
 - `logs/<app>.log`, `settings.json` and the encrypted GitHub token (`github-token.bin`)
 
 The installer's name and data folder are set in [src/main/product.ts](src/main/product.ts), `package.json` (`productName`) and `electron-builder.yml`.
+
+The installer ships as a zip, not a setup. It is not code-signed, and Smart App Control only lets it run because `App Installer.exe` is Electron's own `electron.exe`, unmodified (see `electron-builder.yml`; the release workflow checks it). Users unzip it anywhere and run `App Installer.exe`, which adds itself to the Start menu on first launch.
 
 To release the installer, bump `version` in `package.json` and push a tag `installer-v<version>`.
 

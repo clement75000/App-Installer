@@ -1,4 +1,4 @@
-# Builds the installer (NSIS setup + portable exe).
+# Builds the installer: a zip holding the unmodified Electron exe (see electron-builder.yml).
 # - Run by hand: the exes are kept as a workflow artifact for testing.
 # - Push a tag `installer-vX.Y.Z` (matching package.json "version"): also published as a release.
 name: Build installer
@@ -38,10 +38,20 @@ jobs:
 
       - run: pnpm dist
 
+      - name: Check that the exe is Electron's own, unmodified
+        run: |
+          node node_modules/electron/install.js   # the official binary, checksum-verified
+          official=$(sha256sum node_modules/electron/dist/electron.exe | cut -d' ' -f1)
+          ours=$(sha256sum "release/win-unpacked/App Installer.exe" | cut -d' ' -f1)
+          [ "$official" = "$ours" ] || {
+            echo "::error::App Installer.exe differs from electron.exe; Smart App Control would block it"
+            exit 1
+          }
+
       - uses: actions/upload-artifact@v4
         with:
           name: installer
-          path: release/*.exe
+          path: release/*.zip
           retention-days: 14
 
       - name: Publish the release
@@ -49,6 +59,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" release/app-installer-*.exe \
+          gh release create "$GITHUB_REF_NAME" release/app-installer-*.zip \
             --title "App Installer ${GITHUB_REF_NAME#installer-v}" \
-            --notes "Run the setup, or the portable exe without installing." --latest
+            --notes "Unzip anywhere (for example %LOCALAPPDATA%\\Programs\\App Installer) and run App Installer.exe. It adds itself to the Start menu on first launch." --latest
