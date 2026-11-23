@@ -1,6 +1,6 @@
 # Give the installer access to the builds
 
-While the builds are private, the installer needs a GitHub token to download them. Each person who uses the installer creates their own token and saves it in the installer. It is stored encrypted for their Windows account, in `%LOCALAPPDATA%\RemoteCockpit\github-token.bin`.
+While the builds are private, the installer needs a GitHub token to download them. Each person who uses the installer creates their own token and saves it in the installer. It is stored encrypted for their Windows account, in `%LOCALAPPDATA%\AppInstaller\github-token.bin`.
 
 The builds are published in **App-Installer**, not in the apps' own repositories, so the token must have access to that repository. The `APP_REPO_TOKEN` used by the build workflow (see [app-repo-token.md](app-repo-token.md)) only has access to the apps' source repositories, so it will not work here.
 

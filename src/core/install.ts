@@ -9,7 +9,7 @@ import type { AppBuild } from './releases.ts';
 import { installStateSchema, parseStored, type InstallState } from './state.ts';
 
 /**
- * Install layout under `root` (%LOCALAPPDATA%\RemoteCockpit):
+ * Install layout under an app's `root` (%LOCALAPPDATA%\AppInstaller\apps\<app>):
  *   versions/<version>/   one extracted build each
  *   install.json          the current and previous builds
  */
