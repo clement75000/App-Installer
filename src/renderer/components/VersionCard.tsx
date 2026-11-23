@@ -11,7 +11,7 @@ import {
   Text,
   tokens,
 } from '@fluentui/react-components';
-import type { InstallerStatus } from '../../shared/ipc.ts';
+import type { AppStatus } from '../../shared/ipc.ts';
 import { describeBuild, describeTask, taskProgress } from '../format.ts';
 
 /** A determinate bar when the progress is known, an indeterminate one otherwise. */
@@ -22,12 +22,11 @@ const useStyles = makeStyles({
   actions: { display: 'flex', gap: tokens.spacingHorizontalM, flexWrap: 'wrap' },
 });
 
-export function VersionCard({ status }: { status: InstallerStatus }) {
+export function VersionCard({ app }: { app: AppStatus }) {
   const styles = useStyles();
-  const { installed, latest, settings, task } = status;
+  const { id, installed, latest, settings, task } = app;
   const busy = task.kind !== 'idle';
   const upToDate = latest !== undefined && installed.current?.version === latest.version;
-  const action = installed.current ? 'Update' : 'Install';
   const taskText = describeTask(task);
 
   return (
@@ -39,7 +38,7 @@ export function VersionCard({ status }: { status: InstallerStatus }) {
         value={settings.channel}
         disabled={busy}
         onChange={(_event, data) => {
-          void window.installer.updateSettings({
+          void window.installer.updateAppSettings(id, {
             channel: data.value === 'dev' ? 'dev' : 'stable',
           });
         }}
@@ -52,7 +51,7 @@ export function VersionCard({ status }: { status: InstallerStatus }) {
           <MessageBarBody>Development builds are the newest work and may be broken.</MessageBarBody>
         </MessageBar>
       )}
-      {status.installerTooOld && (
+      {app.installerTooOld && (
         <MessageBar intent="error">
           <MessageBarBody>
             These builds need a newer installer. Update the installer first.
@@ -77,16 +76,16 @@ export function VersionCard({ status }: { status: InstallerStatus }) {
       <div className={styles.actions}>
         <Button
           appearance="primary"
-          disabled={busy || !latest || upToDate || status.installerTooOld}
-          onClick={() => void window.installer.install()}
+          disabled={busy || !latest || upToDate || app.installerTooOld}
+          onClick={() => void window.installer.install(id)}
         >
-          {upToDate ? 'Up to date' : action}
+          {upToDate ? 'Up to date' : installed.current ? 'Update' : 'Install'}
         </Button>
-        <Button disabled={busy} onClick={() => void window.installer.checkForUpdates()}>
+        <Button disabled={busy} onClick={() => void window.installer.checkForUpdates(id)}>
           Check for updates
         </Button>
         {installed.previous && (
-          <Button disabled={busy} onClick={() => void window.installer.rollback()}>
+          <Button disabled={busy} onClick={() => void window.installer.rollback(id)}>
             Go back to {installed.previous.version}
           </Button>
         )}

@@ -1,5 +1,5 @@
 import { makeStyles, tokens } from '@fluentui/react-components';
-import type { InstallerStatus } from '../../shared/ipc.ts';
+import type { AppStatus } from '../../shared/ipc.ts';
 import { ServerCard } from '../components/ServerCard.tsx';
 import { VersionCard } from '../components/VersionCard.tsx';
 
@@ -7,12 +7,12 @@ const useStyles = makeStyles({
   page: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalL },
 });
 
-export function HomePage({ status }: { status: InstallerStatus }) {
+export function HomePage({ app }: { app: AppStatus }) {
   const styles = useStyles();
   return (
     <div className={styles.page}>
-      <VersionCard status={status} />
-      <ServerCard status={status} />
+      <VersionCard app={app} />
+      <ServerCard app={app} />
     </div>
   );
 }

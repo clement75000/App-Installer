@@ -1,6 +1,9 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
 import { IPC, type InstallerApi, type InstallerStatus } from '../shared/ipc.ts';
 
+const call = (channel: string, ...args: unknown[]) =>
+  ipcRenderer.invoke(channel, ...args) as Promise<void>;
+
 const api: InstallerApi = {
   getStatus: () => ipcRenderer.invoke(IPC.getStatus) as Promise<InstallerStatus>,
   onStatus: (listener) => {
@@ -12,17 +15,18 @@ const api: InstallerApi = {
       ipcRenderer.off(IPC.status, handler);
     };
   },
-  checkForUpdates: () => ipcRenderer.invoke(IPC.checkForUpdates) as Promise<void>,
-  install: () => ipcRenderer.invoke(IPC.install) as Promise<void>,
-  rollback: () => ipcRenderer.invoke(IPC.rollback) as Promise<void>,
-  start: () => ipcRenderer.invoke(IPC.start) as Promise<void>,
-  stop: () => ipcRenderer.invoke(IPC.stop) as Promise<void>,
-  updateSettings: (patch) => ipcRenderer.invoke(IPC.updateSettings, patch) as Promise<void>,
-  setToken: (token) => ipcRenderer.invoke(IPC.setToken, token) as Promise<void>,
-  openUrl: (url) => ipcRenderer.invoke(IPC.openUrl, url) as Promise<void>,
-  openLogs: () => ipcRenderer.invoke(IPC.openLogs) as Promise<void>,
-  checkPrerequisites: () => ipcRenderer.invoke(IPC.checkPrerequisites) as Promise<void>,
-  fixPrerequisite: (kind) => ipcRenderer.invoke(IPC.fixPrerequisite, kind) as Promise<void>,
+  selectApp: (appId) => call(IPC.selectApp, appId),
+  checkForUpdates: (appId) => call(IPC.checkForUpdates, appId),
+  install: (appId) => call(IPC.install, appId),
+  rollback: (appId) => call(IPC.rollback, appId),
+  start: (appId) => call(IPC.start, appId),
+  stop: (appId) => call(IPC.stop, appId),
+  updateAppSettings: (appId, patch) => call(IPC.updateAppSettings, appId, patch),
+  checkPrerequisites: (appId) => call(IPC.checkPrerequisites, appId),
+  fixPrerequisite: (appId, kind) => call(IPC.fixPrerequisite, appId, kind),
+  openLogs: (appId) => call(IPC.openLogs, appId),
+  setToken: (token) => call(IPC.setToken, token),
+  openUrl: (url) => call(IPC.openUrl, url),
 };
 
 contextBridge.exposeInMainWorld('installer', api);

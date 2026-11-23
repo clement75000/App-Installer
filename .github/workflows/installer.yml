@@ -49,6 +49,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" release/remote-cockpit-installer-*.exe \
-            --title "Remote Cockpit Installer ${GITHUB_REF_NAME#installer-v}" \
+          gh release create "$GITHUB_REF_NAME" release/app-installer-*.exe \
+            --title "App Installer ${GITHUB_REF_NAME#installer-v}" \
             --notes "Run the setup, or the portable exe without installing." --latest

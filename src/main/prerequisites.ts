@@ -3,12 +3,13 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { dialog, shell, type BrowserWindow } from 'electron';
+import type { AppDefinition } from '../core/app-definition.ts';
 import { installMobiflight, latestMobiflight } from '../core/mobiflight.ts';
 import {
   encodePowerShell,
   evaluatePrerequisites,
-  FIREWALL_QUERY,
   findSimInstalls,
+  firewallQuery,
   firewallScript,
   PACKAGES,
   packageVersion,
@@ -17,13 +18,13 @@ import {
   type Prerequisite,
   type PrerequisiteFix,
 } from '../core/prerequisites.ts';
-import type { Settings } from '../core/state.ts';
+import type { AppSettings, Settings } from '../core/state.ts';
 
 const run = promisify(execFile);
 const FBW_INSTALLER_URL = 'https://github.com/flybywiresim/installer/releases/latest';
 const SIMBRIDGE_URL = 'http://127.0.0.1:8380/health';
 
-/** The Community folder in use: the one chosen in Settings, else the first MSFS found. */
+/** The Community folder in use: the one chosen by hand, else the first MSFS found. */
 export async function resolveCommunity(
   settings: Settings,
 ): Promise<{ path: string; source: string } | undefined> {
@@ -42,11 +43,15 @@ async function simbridgeRunning(): Promise<boolean> {
   }
 }
 
-async function firewallPort(): Promise<number | undefined> {
+async function firewallPort(rule: string): Promise<number | undefined> {
   try {
-    const { stdout } = await run('powershell.exe', ['-NoProfile', '-Command', FIREWALL_QUERY], {
-      windowsHide: true,
-    });
+    const { stdout } = await run(
+      'powershell.exe',
+      ['-NoProfile', '-Command', firewallQuery(rule)],
+      {
+        windowsHide: true,
+      },
+    );
     return parseFirewallPort(stdout);
   } catch (error) {
     // No rule: the query prints nothing and exits 1.
@@ -55,41 +60,52 @@ async function firewallPort(): Promise<number | undefined> {
   }
 }
 
-export async function checkPrerequisites(settings: Settings): Promise<Prerequisite[]> {
+export async function checkPrerequisites(
+  app: AppDefinition,
+  settings: Settings,
+  appSettings: AppSettings,
+): Promise<Prerequisite[]> {
+  const wants = (id: string) => app.prerequisites.some((check) => check === id);
   const community = await resolveCommunity(settings);
+  const inCommunity = (pkg: string) =>
+    community ? packageVersion(community.path, pkg) : Promise.resolve(undefined);
   const [mobiflight, simbridgeInstalled, a32nx, running, port, latest] = await Promise.all([
-    community ? packageVersion(community.path, PACKAGES.mobiflight) : undefined,
-    community ? packageVersion(community.path, PACKAGES.simbridge) : undefined,
-    community ? packageVersion(community.path, PACKAGES.a32nx) : undefined,
-    simbridgeRunning(),
-    firewallPort(),
-    latestMobiflight().then(
-      (release) => release.version,
-      () => undefined, // offline or rate-limited: just don't suggest an update
-    ),
+    inCommunity(PACKAGES.mobiflight),
+    inCommunity(PACKAGES.simbridge),
+    inCommunity(PACKAGES.a32nx),
+    wants('simbridge') ? simbridgeRunning() : false,
+    wants('firewall') ? firewallPort(app.firewallRule) : undefined,
+    wants('mobiflight')
+      ? latestMobiflight().then(
+          (release) => release.version,
+          () => undefined, // offline or rate-limited: just don't suggest an update
+        )
+      : undefined,
   ]);
-  return evaluatePrerequisites({
-    community,
-    mobiflight,
-    mobiflightLatest: latest,
-    simbridgeInstalled,
-    simbridgeRunning: running,
-    a32nx,
-    lanAccess: settings.lanAccess,
-    port: settings.port,
-    firewallPort: port,
-  });
+  return evaluatePrerequisites(
+    {
+      community,
+      mobiflight,
+      mobiflightLatest: latest,
+      simbridgeInstalled,
+      simbridgeRunning: running,
+      a32nx,
+      lanAccess: appSettings.lanAccess,
+      port: appSettings.port,
+      firewallPort: port,
+    },
+    app.prerequisites,
+  );
 }
 
-/**
- * Runs one fix. Returns a settings change when the fix picked something (the Community
- * folder); undefined otherwise.
- */
+/** Runs one fix. Returns the Community folder when the fix picked one. */
 export async function fixPrerequisite(
   kind: PrerequisiteFix,
+  app: AppDefinition,
   settings: Settings,
+  appSettings: AppSettings,
   window: BrowserWindow | undefined,
-): Promise<Partial<Settings> | undefined> {
+): Promise<{ communityFolder: string } | undefined> {
   switch (kind) {
     case 'choose-community': {
       const options = {
@@ -107,8 +123,9 @@ export async function fixPrerequisite(
       if (!community) throw new Error('Choose the Community folder first.');
       const release = await latestMobiflight();
       const response = await fetch(release.zipUrl);
-      if (!response.ok)
+      if (!response.ok) {
         throw new Error(`MobiFlight download failed (HTTP ${String(response.status)}).`);
+      }
       await installMobiflight(community.path, Buffer.from(await response.arrayBuffer()));
       return undefined;
     }
@@ -127,7 +144,8 @@ export async function fixPrerequisite(
       return undefined;
     case 'add-firewall-rule': {
       // One UAC prompt; the elevated PowerShell replaces the rule.
-      const elevated = `Start-Process powershell.exe -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList '-NoProfile','-EncodedCommand','${encodePowerShell(firewallScript(settings.port))}'`;
+      const script = encodePowerShell(firewallScript(app.firewallRule, appSettings.port));
+      const elevated = `Start-Process powershell.exe -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList '-NoProfile','-EncodedCommand','${script}'`;
       try {
         await run('powershell.exe', ['-NoProfile', '-Command', elevated], { windowsHide: true });
       } catch {

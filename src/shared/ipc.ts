@@ -1,8 +1,8 @@
-import type { AppBuild } from '../core/releases.ts';
 import type { Prerequisite, PrerequisiteFix } from '../core/prerequisites.ts';
-import type { InstallState, Settings } from '../core/state.ts';
+import type { AppBuild } from '../core/releases.ts';
+import type { AppSettings, InstallState } from '../core/state.ts';
 
-/** What the installer is doing with builds right now. */
+/** What the installer is doing with an app's builds right now. */
 export type Task =
   | { kind: 'idle' }
   | { kind: 'checking' }
@@ -10,6 +10,13 @@ export type Task =
   | { kind: 'installing' };
 
 export type ServerState = 'stopped' | 'starting' | 'running' | 'stopping' | 'failed';
+
+export interface ServerStatus {
+  state: ServerState;
+  urls: string[];
+  pairingCode: string | undefined;
+  error: string | undefined;
+}
 
 export interface PrerequisitesStatus {
   /** Undefined until the first check finishes. */
@@ -19,18 +26,14 @@ export interface PrerequisitesStatus {
   fixing: PrerequisiteFix | undefined;
 }
 
-export interface ServerStatus {
-  state: ServerState;
-  urls: string[];
-  pairingCode: string | undefined;
-  error: string | undefined;
-}
-
-/** Everything the window shows; the main process pushes a new one on every change. */
-export interface InstallerStatus {
-  installerVersion: string;
-  settings: Settings;
-  hasToken: boolean;
+/** One app of the catalog, as the window shows it. */
+export interface AppStatus {
+  id: string;
+  name: string;
+  description: string;
+  /** Whether the app shows a pairing code (has a `pairingCode` reader). */
+  pairs: boolean;
+  settings: AppSettings;
   installed: InstallState;
   /** Newest build of the selected channel, once the index has been read. */
   latest: AppBuild | undefined;
@@ -41,39 +44,52 @@ export interface InstallerStatus {
   error: string | undefined;
 }
 
+/** Everything the window shows; the main process pushes a new one on every change. */
+export interface InstallerStatus {
+  productName: string;
+  installerVersion: string;
+  apps: AppStatus[];
+  selectedApp: string;
+  hasToken: boolean;
+  /** For installer-wide actions (token…); app actions report on their app. */
+  error: string | undefined;
+}
+
 /** Settings to change; missing or undefined fields keep their value. */
-export type SettingsPatch = { [K in keyof Settings]?: Settings[K] | undefined };
+export type AppSettingsPatch = { [K in keyof AppSettings]?: AppSettings[K] | undefined };
 
 /** The API the preload script exposes on `window.installer`. */
 export interface InstallerApi {
   getStatus(): Promise<InstallerStatus>;
   onStatus(listener: (status: InstallerStatus) => void): () => void;
-  checkForUpdates(): Promise<void>;
-  install(): Promise<void>;
-  rollback(): Promise<void>;
-  start(): Promise<void>;
-  stop(): Promise<void>;
-  updateSettings(patch: SettingsPatch): Promise<void>;
+  selectApp(appId: string): Promise<void>;
+  checkForUpdates(appId: string): Promise<void>;
+  install(appId: string): Promise<void>;
+  rollback(appId: string): Promise<void>;
+  start(appId: string): Promise<void>;
+  stop(appId: string): Promise<void>;
+  updateAppSettings(appId: string, patch: AppSettingsPatch): Promise<void>;
+  checkPrerequisites(appId: string): Promise<void>;
+  fixPrerequisite(appId: string, kind: PrerequisiteFix): Promise<void>;
+  openLogs(appId: string): Promise<void>;
   /** Saves (or with null, removes) the GitHub token, encrypted with the Windows user account. */
   setToken(token: string | null): Promise<void>;
   openUrl(url: string): Promise<void>;
-  openLogs(): Promise<void>;
-  checkPrerequisites(): Promise<void>;
-  fixPrerequisite(kind: PrerequisiteFix): Promise<void>;
 }
 
 export const IPC = {
   getStatus: 'installer:get-status',
   status: 'installer:status',
+  selectApp: 'installer:select-app',
   checkForUpdates: 'installer:check',
   install: 'installer:install',
   rollback: 'installer:rollback',
   start: 'installer:start',
   stop: 'installer:stop',
-  updateSettings: 'installer:update-settings',
-  setToken: 'installer:set-token',
-  openUrl: 'installer:open-url',
-  openLogs: 'installer:open-logs',
+  updateAppSettings: 'installer:update-app-settings',
   checkPrerequisites: 'installer:check-prerequisites',
   fixPrerequisite: 'installer:fix-prerequisite',
+  openLogs: 'installer:open-logs',
+  setToken: 'installer:set-token',
+  openUrl: 'installer:open-url',
 } as const;

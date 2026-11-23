@@ -83,7 +83,7 @@ describe('addBuild', () => {
     for (const v of ['1', '2', '3']) current = addBuild(current, build(v, 'dev'), 2).index;
     const { index: next, dropped } = addBuild(current, build('4', 'dev'), 2);
     expect(next.channels.dev.map((b) => b.version)).toEqual(['4', '3']);
-    expect(dropped.map(releaseTag)).toEqual(['app-2']);
+    expect(dropped.map((b) => releaseTag('app-', b))).toEqual(['app-2']);
     expect(next.channels.stable).toEqual([]);
   });
 

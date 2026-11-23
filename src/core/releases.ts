@@ -76,9 +76,9 @@ export function emptyIndex(minInstallerVersion: string): ReleaseIndex {
   };
 }
 
-/** GitHub release tag holding a build's zip. */
-export function releaseTag(build: Pick<AppBuild, 'version'>): string {
-  return `app-${build.version}`;
+/** GitHub release tag holding a build's zip: `<tagPrefix><version>`. */
+export function releaseTag(tagPrefix: string, build: Pick<AppBuild, 'version'>): string {
+  return `${tagPrefix}${build.version}`;
 }
 
 /**

@@ -8,7 +8,6 @@ export const PACKAGES = {
   simbridge: 'flybywire-externaltools-simbridge',
 } as const;
 export const SIMBRIDGE_EXE = 'fbw-simbridge.exe';
-export const FIREWALL_RULE = 'Remote Cockpit';
 
 export interface SimInstall {
   /** e.g. "MSFS 2020 (Steam)" */
@@ -108,7 +107,19 @@ export interface PrerequisiteFacts {
 
 const fbwFix = { kind: 'get-fbw-installer', label: 'Get the FlyByWire installer' } as const;
 
-export function evaluatePrerequisites(facts: PrerequisiteFacts): Prerequisite[] {
+/** The checks an app asked for, in a fixed order. Package checks bring in the Community folder. */
+export function evaluatePrerequisites(
+  facts: PrerequisiteFacts,
+  checks: readonly PrerequisiteId[] = ['community', 'mobiflight', 'simbridge', 'a32nx', 'firewall'],
+): Prerequisite[] {
+  const wanted = new Set<PrerequisiteId>(checks);
+  if (['mobiflight', 'simbridge', 'a32nx'].some((id) => checks.some((check) => check === id))) {
+    wanted.add('community');
+  }
+  return allPrerequisites(facts).filter((item) => wanted.has(item.id));
+}
+
+function allPrerequisites(facts: PrerequisiteFacts): Prerequisite[] {
   const items: Prerequisite[] = [];
   const { community } = facts;
 
@@ -228,18 +239,23 @@ function firewallItem(facts: PrerequisiteFacts): Prerequisite {
   };
 }
 
+/** Single-quoted PowerShell string. */
+const psQuote = (value: string) => `'${value.replaceAll("'", "''")}'`;
+
 /** PowerShell that prints the rule's port, or nothing when there is no rule. */
-export const FIREWALL_QUERY = `Get-NetFirewallRule -DisplayName '${FIREWALL_RULE}' -ErrorAction SilentlyContinue | Get-NetFirewallPortFilter | Select-Object -ExpandProperty LocalPort`;
+export function firewallQuery(rule: string): string {
+  return `Get-NetFirewallRule -DisplayName ${psQuote(rule)} -ErrorAction SilentlyContinue | Get-NetFirewallPortFilter | Select-Object -ExpandProperty LocalPort`;
+}
 
 /** PowerShell (run elevated) that replaces the rule with one for `port`. */
-export function firewallScript(port: number): string {
+export function firewallScript(rule: string, port: number): string {
   return [
-    `Remove-NetFirewallRule -DisplayName '${FIREWALL_RULE}' -ErrorAction SilentlyContinue`,
-    `New-NetFirewallRule -DisplayName '${FIREWALL_RULE}' -Direction Inbound -Action Allow -Protocol TCP -LocalPort ${String(port)} -Profile Private,Domain`,
+    `Remove-NetFirewallRule -DisplayName ${psQuote(rule)} -ErrorAction SilentlyContinue`,
+    `New-NetFirewallRule -DisplayName ${psQuote(rule)} -Direction Inbound -Action Allow -Protocol TCP -LocalPort ${String(port)} -Profile Private,Domain`,
   ].join('; ');
 }
 
-/** The first port printed by FIREWALL_QUERY. */
+/** The first port printed by firewallQuery. */
 export function parseFirewallPort(output: string): number | undefined {
   const match = /^\s*(\d+)\s*$/m.exec(output);
   return match?.[1] === undefined ? undefined : Number(match[1]);

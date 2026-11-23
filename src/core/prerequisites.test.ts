@@ -8,6 +8,7 @@ import {
   encodePowerShell,
   evaluatePrerequisites,
   findSimInstalls,
+  firewallQuery,
   firewallScript,
   packageVersion,
   parseFirewallPort,
@@ -68,6 +69,14 @@ describe('evaluatePrerequisites', () => {
     });
   });
 
+  it('shows only the checks the app asks for', () => {
+    expect(evaluatePrerequisites(facts, ['firewall']).map((item) => item.id)).toEqual(['firewall']);
+    expect(evaluatePrerequisites(facts, ['mobiflight']).map((item) => item.id)).toEqual([
+      'community',
+      'mobiflight',
+    ]);
+  });
+
   it('only informs about a missing A32NX', () => {
     expect(byId(evaluatePrerequisites({ ...facts, a32nx: undefined }), 'a32nx')?.state).toBe(
       'info',
@@ -116,7 +125,10 @@ describe('firewall helpers', () => {
   it('parses the port and builds the script', () => {
     expect(parseFirewallPort('4380\r\n')).toBe(4380);
     expect(parseFirewallPort('')).toBeUndefined();
-    expect(firewallScript(4380)).toContain('-LocalPort 4380 -Profile Private,Domain');
+    expect(firewallScript('Remote Cockpit', 4380)).toContain(
+      '-LocalPort 4380 -Profile Private,Domain',
+    );
+    expect(firewallQuery("It's")).toContain("-DisplayName 'It''s'");
     expect(Buffer.from(encodePowerShell('Get-Date'), 'base64').toString('utf16le')).toBe(
       'Get-Date',
     );

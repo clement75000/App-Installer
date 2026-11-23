@@ -4,6 +4,8 @@ The build workflow (`build-app.yml`) checks out [Remote-Cockpit](https://github.
 
 Once Remote-Cockpit is public, the token is no longer needed. You can then delete both the token and the secret.
 
+When another private app is added to the catalog, edit this token and add that app's repository under **Repository access**: one token covers every app.
+
 ## 1. Create the token
 
 1. Go to <https://github.com/settings/personal-access-tokens/new>. From any GitHub page: profile picture → **Settings** → **Developer settings** → **Personal access tokens** → **Fine-grained tokens** → **Generate new token**.
@@ -11,7 +13,7 @@ Once Remote-Cockpit is public, the token is no longer needed. You can then delet
 
    | Field                             | Value                                                 |
    | --------------------------------- | ----------------------------------------------------- |
-   | Token name                        | `Remote-Cockpit-Installer build`                      |
+   | Token name                        | `App-Installer build`                                 |
    | Expiration                        | 90 days, or a custom date (see [Renewing](#renewing)) |
    | Resource owner                    | `clement75000`                                        |
    | Repository access                 | **Only select repositories** → **Remote-Cockpit**     |
@@ -25,7 +27,7 @@ Once Remote-Cockpit is public, the token is no longer needed. You can then delet
 
 Use either option.
 
-**In the browser:** open <https://github.com/clement75000/Remote-Cockpit-Installer/settings/secrets/actions>, click **New repository secret**, then set:
+**In the browser:** open <https://github.com/clement75000/App-Installer/settings/secrets/actions>, click **New repository secret**, then set:
 
 - Name: `APP_REPO_TOKEN`
 - Secret: the token
@@ -33,7 +35,7 @@ Use either option.
 **With the GitHub CLI:**
 
 ```sh
-gh secret set APP_REPO_TOKEN -R clement75000/Remote-Cockpit-Installer
+gh secret set APP_REPO_TOKEN -R clement75000/App-Installer
 ```
 
 The command asks for the value. Paste the token and press Enter.

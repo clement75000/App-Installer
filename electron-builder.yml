@@ -1,6 +1,6 @@
-appId: com.remotecockpit.installer
-productName: Remote Cockpit
-copyright: Remote Cockpit contributors
+appId: com.clement75000.appinstaller
+productName: App Installer
+copyright: clement75000
 directories:
   output: release
 files:
@@ -14,13 +14,13 @@ win:
     - target: portable
       arch: [x64]
 nsis:
-  artifactName: remote-cockpit-installer-${version}-setup.${ext}
+  artifactName: app-installer-${version}-setup.${ext}
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
-  shortcutName: Remote Cockpit
-  # Uninstalling the installer keeps builds, settings and pairing data in %LOCALAPPDATA%.
+  shortcutName: App Installer
+  # Uninstalling keeps the apps, their data and the settings in %LOCALAPPDATA%\AppInstaller.
   deleteAppDataOnUninstall: false
 portable:
-  artifactName: remote-cockpit-installer-${version}-portable.${ext}
+  artifactName: app-installer-${version}-portable.${ext}

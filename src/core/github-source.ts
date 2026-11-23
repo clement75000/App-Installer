@@ -1,12 +1,10 @@
 import { z } from 'zod';
+import type { ReleaseLocation } from './app-definition.ts';
 import { parseReleaseIndex, releaseTag, type AppBuild, type ParseResult } from './releases.ts';
 
-export const INDEX_TAG = 'index';
 export const INDEX_FILE = 'releases.json';
 
-export interface ReleaseSourceOptions {
-  owner: string;
-  repo: string;
+export interface ReleaseSourceOptions extends ReleaseLocation {
   /** GitHub token; needed while the releases repository is private. */
   token?: string | undefined;
   fetch?: typeof fetch;
@@ -34,11 +32,11 @@ export class GithubReleaseSource {
   }
 
   async fetchIndex(): Promise<ParseResult> {
-    const { owner, repo } = this.options;
+    const { owner, repo, indexTag } = this.options;
     const body = await this.download(
-      INDEX_TAG,
+      indexTag,
       INDEX_FILE,
-      `https://github.com/${owner}/${repo}/releases/download/${INDEX_TAG}/${INDEX_FILE}`,
+      `https://github.com/${owner}/${repo}/releases/download/${indexTag}/${INDEX_FILE}`,
     );
     try {
       return parseReleaseIndex(JSON.parse(body.toString('utf8')));
@@ -49,7 +47,12 @@ export class GithubReleaseSource {
 
   downloadBuild(build: AppBuild, onProgress?: Progress): Promise<Buffer> {
     const fileName = new URL(build.url).pathname.split('/').at(-1) ?? '';
-    return this.download(releaseTag(build), fileName, build.url, onProgress);
+    return this.download(
+      releaseTag(this.options.tagPrefix, build),
+      fileName,
+      build.url,
+      onProgress,
+    );
   }
 
   private async download(
@@ -112,16 +115,16 @@ export function describeFailure(response: Response, options: ReleaseSourceOption
   }
   if (!options.token) {
     return status === 404
-      ? `Builds not found. ${repo} is private: add a GitHub token in Settings.`
+      ? `Builds not found. ${repo} is private: add a GitHub token in Installer settings.`
       : `GitHub answered HTTP ${String(status)}.`;
   }
   switch (status) {
     case 401:
-      return 'The GitHub token is invalid or has expired. Create a new one and save it in Settings.';
+      return 'The GitHub token is invalid or has expired. Create a new one and save it in Installer settings.';
     case 403:
       return `The GitHub token can't read ${repo}. Give it Contents: Read-only on that repository.`;
     case 404:
-      return `The GitHub token can't see ${repo}. Give it access to that repository (Contents: Read-only); a token for Remote-Cockpit alone isn't enough.`;
+      return `The GitHub token can't see ${repo}. Give it access to that repository (Contents: Read-only).`;
     default:
       return `GitHub answered HTTP ${String(status)}.`;
   }

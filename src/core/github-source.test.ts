@@ -22,7 +22,14 @@ function source(token: string | undefined, handler: (url: string, init?: Request
   );
   return {
     fetchMock,
-    src: new GithubReleaseSource({ owner: 'o', repo: 'r', token, fetch: fetchMock }),
+    src: new GithubReleaseSource({
+      owner: 'o',
+      repo: 'r',
+      indexTag: 'index',
+      tagPrefix: 'app-',
+      token,
+      fetch: fetchMock,
+    }),
   };
 }
 

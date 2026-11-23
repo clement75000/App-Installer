@@ -3,7 +3,7 @@
  * Prints the release tag of each dropped build, one per line, so the workflow can delete them.
  *
  * Usage: node scripts/update-index.ts --build build-info.json --url <asset url>
- *          [--index releases.json] [--keep 5] [--min-installer 0.1.0]
+ *          [--index releases.json] [--keep 5] [--min-installer 0.1.0] [--tag-prefix app-]
  */
 import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
@@ -23,6 +23,7 @@ const { values } = parseArgs({
     build: { type: 'string' },
     url: { type: 'string' },
     keep: { type: 'string', default: '5' },
+    'tag-prefix': { type: 'string', default: 'app-' },
     'min-installer': { type: 'string', default: '0.1.0' },
   },
 });
@@ -43,4 +44,4 @@ const checked = parseReleaseIndex(next);
 if (!checked.ok) throw new Error(`new index is invalid:\n${checked.error}`);
 
 await writeFile(values.index, `${JSON.stringify(checked.index, null, 2)}\n`);
-for (const old of dropped) console.log(releaseTag(old));
+for (const old of dropped) console.log(releaseTag(values['tag-prefix'], old));

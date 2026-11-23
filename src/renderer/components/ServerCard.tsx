@@ -8,7 +8,7 @@ import {
   Text,
   tokens,
 } from '@fluentui/react-components';
-import type { InstallerStatus, ServerState } from '../../shared/ipc.ts';
+import type { AppStatus, ServerState } from '../../shared/ipc.ts';
 import { QrCode } from './QrCode.tsx';
 
 const useStyles = makeStyles({
@@ -31,9 +31,9 @@ const LABELS: Record<ServerState, { text: string; color: 'success' | 'informativ
   failed: { text: 'Stopped with an error', color: 'danger' },
 };
 
-export function ServerCard({ status }: { status: InstallerStatus }) {
+export function ServerCard({ app }: { app: AppStatus }) {
   const styles = useStyles();
-  const { server, installed, task } = status;
+  const { id, server, installed, task } = app;
   const label = LABELS[server.state];
   const active = server.state === 'running' || server.state === 'starting';
   const url = server.urls[0];
@@ -41,7 +41,7 @@ export function ServerCard({ status }: { status: InstallerStatus }) {
   return (
     <Card>
       <CardHeader
-        header={<Text weight="semibold">Remote Cockpit</Text>}
+        header={<Text weight="semibold">Run</Text>}
         action={<Badge color={label.color}>{label.text}</Badge>}
       />
       {server.error && <Text role="alert">{server.error}</Text>}
@@ -50,13 +50,13 @@ export function ServerCard({ status }: { status: InstallerStatus }) {
         <div className={styles.body}>
           <QrCode value={url} label={`QR code for ${url}`} />
           <div className={styles.details}>
-            <Text>On the tablet, open:</Text>
+            <Text>On the tablet or phone, open:</Text>
             {server.urls.map((address) => (
               <Link key={address} onClick={() => void window.installer.openUrl(address)}>
                 {address}
               </Link>
             ))}
-            {server.pairingCode && (
+            {app.pairs && server.pairingCode && (
               <>
                 <Text>Pairing code</Text>
                 <Text className={styles.code} aria-label={`Pairing code ${server.pairingCode}`}>
@@ -70,17 +70,17 @@ export function ServerCard({ status }: { status: InstallerStatus }) {
 
       <div className={styles.actions}>
         {active ? (
-          <Button onClick={() => void window.installer.stop()}>Stop</Button>
+          <Button onClick={() => void window.installer.stop(id)}>Stop</Button>
         ) : (
           <Button
             appearance="primary"
             disabled={!installed.current || task.kind !== 'idle' || server.state === 'stopping'}
-            onClick={() => void window.installer.start()}
+            onClick={() => void window.installer.start(id)}
           >
             Start
           </Button>
         )}
-        <Button appearance="subtle" onClick={() => void window.installer.openLogs()}>
+        <Button appearance="subtle" onClick={() => void window.installer.openLogs(id)}>
           Open logs
         </Button>
       </div>

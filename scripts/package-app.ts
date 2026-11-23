@@ -1,12 +1,13 @@
 /**
- * Packages a built Remote-Cockpit checkout into a self-contained Windows zip:
- *   server/  API bundle + its production node_modules (pnpm deploy, hoisted)
- *   web/     the built web app, served by the API
+ * Packages a built checkout of a catalog app into a self-contained Windows zip, following the
+ * app's `build.packaging` (src/catalog). For `pnpm-node-server`:
+ *   server/  the server package + its production node_modules (pnpm deploy, hoisted)
+ *   web/     the built web app, when the app has one
  *   node/    portable node.exe, checksum-verified against nodejs.org
  *   manifest.json
  * and writes `build-info.json` next to the zip for the publish step.
  *
- * Usage: node scripts/package-app.ts --app <checkout> --channel stable|dev --out <dir>
+ * Usage: node scripts/package-app.ts --app <id> --source <checkout> --channel stable|dev --out <dir>
  */
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -16,16 +17,22 @@ import { join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { ZipFile } from 'yazl';
 import { z } from 'zod';
+import { findApp } from '../src/catalog/index.ts';
 import { channelSchema } from '../src/core/releases.ts';
 
 const { values } = parseArgs({
   options: {
     app: { type: 'string' },
+    source: { type: 'string' },
     channel: { type: 'string' },
     out: { type: 'string', default: 'out' },
   },
 });
-const app = resolve(z.string().min(1).parse(values.app));
+const appId = z.string().min(1).parse(values.app);
+const definition = findApp(appId);
+if (!definition) throw new Error(`${appId} is not in the catalog (src/catalog/index.ts)`);
+const packaging = definition.build.packaging;
+const source = resolve(z.string().min(1).parse(values.source));
 const channel = channelSchema.parse(values.channel);
 const out = resolve(values.out);
 const staging = join(out, 'staging');
@@ -64,9 +71,10 @@ async function download(url: string): Promise<Buffer> {
   return Buffer.from(await response.arrayBuffer());
 }
 
-/** Latest Node release of the major pinned in the app's .nvmrc. */
+/** Latest Node release of the major pinned in the app's version file. */
 async function resolveNodeVersion(): Promise<string> {
-  const major = (await readFile(join(app, '.nvmrc'), 'utf8')).trim().replace(/^v/, '');
+  const pinned = await readFile(join(source, packaging.nodeVersionFile), 'utf8');
+  const major = pinned.trim().replace(/^v/, '').split('.')[0] ?? '';
   const releases = z
     .array(z.object({ version: z.string() }))
     .parse(JSON.parse((await download('https://nodejs.org/dist/index.json')).toString('utf8')));
@@ -85,14 +93,16 @@ async function fetchNodeExe(version: string): Promise<Buffer> {
   return exe;
 }
 
-const webDist = join(app, 'apps/web/dist');
-const apiBundle = join(app, 'apps/api/dist/main.js');
-if (!existsSync(join(webDist, 'index.html')) || !existsSync(apiBundle)) {
-  throw new Error(`${app} is not built: run pnpm build there first`);
+const webDist = packaging.webDist === undefined ? undefined : join(source, packaging.webDist);
+if (!existsSync(join(source, packaging.serverBundle))) {
+  throw new Error(`${source} is not built (${packaging.serverBundle} is missing)`);
+}
+if (webDist && !existsSync(join(webDist, 'index.html'))) {
+  throw new Error(`${source} is not built (${packaging.webDist ?? ''}/index.html is missing)`);
 }
 
-const commit = run('git', ['rev-parse', 'HEAD'], app);
-const count = run('git', ['rev-list', '--count', 'HEAD'], app);
+const commit = run('git', ['rev-parse', 'HEAD'], source);
+const count = run('git', ['rev-list', '--count', 'HEAD'], source);
 const version = `${channel}-${count}-${commit.slice(0, 7)}`;
 
 await rm(out, { recursive: true, force: true });
@@ -100,37 +110,23 @@ await mkdir(staging, { recursive: true });
 
 // Server: production dependencies only, flat (no symlinks) so the zip is portable.
 const server = join(staging, 'server');
-run(
-  'pnpm',
-  ['--filter', '@remote-cockpit/api', 'deploy', '--prod', '--config.node-linker=hoisted', server],
-  app,
-);
-// Workspace packages are already bundled into dist/main.js; sources are not shipped.
-for (const extra of [
-  'node_modules/@remote-cockpit',
-  'src',
-  'build.mjs',
-  'tsconfig.json',
-  'pnpm-lock.yaml',
-  'pnpm-workspace.yaml',
-  'dist/main.js.map',
-]) {
+const deploy = ['--filter', packaging.serverPackage, 'deploy', '--prod'];
+run('pnpm', [...deploy, '--config.node-linker=hoisted', server], source);
+for (const extra of packaging.removeFromServer) {
   await rm(join(server, extra), { recursive: true, force: true });
 }
 
-await cp(webDist, join(staging, 'web'), { recursive: true });
+if (webDist) await cp(webDist, join(staging, 'web'), { recursive: true });
 
 const nodeVersion = await resolveNodeVersion();
 await mkdir(join(staging, 'node'));
 await writeFile(join(staging, 'node/node.exe'), await fetchNodeExe(nodeVersion));
 
 const builtAt = new Date().toISOString();
-await writeFile(
-  join(staging, 'manifest.json'),
-  `${JSON.stringify({ version, channel, commit, builtAt, nodeVersion }, null, 2)}\n`,
-);
+const manifest = { app: appId, version, channel, commit, builtAt, nodeVersion };
+await writeFile(join(staging, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
 
-const fileName = `remote-cockpit-${version}-win-x64.zip`;
+const fileName = `${appId}-${version}-win-x64.zip`;
 const zip = join(out, fileName);
 await writeZip(staging, zip);
 

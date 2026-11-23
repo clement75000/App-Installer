@@ -27,9 +27,11 @@ const BADGES: Record<
 };
 
 export function PrerequisiteRow({
+  appId,
   item,
   fixing,
 }: {
+  appId: string;
   item: Prerequisite;
   fixing: PrerequisiteFix | undefined;
 }) {
@@ -55,7 +57,7 @@ export function PrerequisiteRow({
           disabled={fixing !== undefined}
           {...(running ? { icon: <Spinner size="tiny" /> } : {})}
           aria-label={`${fix.label}: ${item.title}`}
-          onClick={() => void window.installer.fixPrerequisite(fix.kind)}
+          onClick={() => void window.installer.fixPrerequisite(appId, fix.kind)}
         >
           {fix.label}
         </Button>

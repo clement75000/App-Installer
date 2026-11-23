@@ -8,13 +8,13 @@ By default, builds run only when you start **Build app** by hand. Remote-Cockpit
 
 Go to <https://github.com/settings/personal-access-tokens/new> and fill in:
 
-| Field                             | Value                                                       |
-| --------------------------------- | ----------------------------------------------------------- |
-| Token name                        | `Remote-Cockpit notify installer`                           |
-| Expiration                        | 90 days, or a custom date                                   |
-| Resource owner                    | `clement75000`                                              |
-| Repository access                 | **Only select repositories** → **Remote-Cockpit-Installer** |
-| Repository permissions → Contents | **Read and write** (GitHub requires it to send a dispatch)  |
+| Field                             | Value                                                      |
+| --------------------------------- | ---------------------------------------------------------- |
+| Token name                        | `Remote-Cockpit notify installer`                          |
+| Expiration                        | 90 days, or a custom date                                  |
+| Resource owner                    | `clement75000`                                             |
+| Repository access                 | **Only select repositories** → **App-Installer**           |
+| Repository permissions → Contents | **Read and write** (GitHub requires it to send a dispatch) |
 
 Leave every other permission on **No access**. Click **Generate token** and copy it.
 

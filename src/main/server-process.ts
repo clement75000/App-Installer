@@ -1,24 +1,22 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createWriteStream } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname } from 'node:path';
 import { createInterface } from 'node:readline';
-import { pairingCodeFromLog, serverEnv, serverPaths } from '../core/launch.ts';
-import type { Settings } from '../core/state.ts';
+import type { ResolvedLaunch } from '../core/launch.ts';
 
 export interface ServerEvents {
-  onPairingCode(code: string): void;
+  onLine(line: string): void;
   onReady(): void;
   onExit(error: string | undefined): void;
 }
 
 const HEALTH_TIMEOUT_MS = 30_000;
 
-/** Runs one Remote Cockpit server with the build's own node.exe and logs to a file. */
+/** Runs one app's server and appends its output to a log file. */
 export class ServerProcess {
   private child: ChildProcess | undefined;
   private stopping = false;
-
   private readonly events: ServerEvents;
 
   constructor(events: ServerEvents) {
@@ -29,17 +27,16 @@ export class ServerProcess {
     return this.child !== undefined;
   }
 
-  async start(buildDirectory: string, dataDir: string, logsDir: string, settings: Settings) {
+  async start(launch: ResolvedLaunch, logFile: string, dataDir: string) {
     if (this.child) return;
-    const paths = serverPaths(buildDirectory);
-    await mkdir(logsDir, { recursive: true });
+    await mkdir(dirname(logFile), { recursive: true });
     await mkdir(dataDir, { recursive: true });
-    const log = createWriteStream(join(logsDir, 'server.log'), { flags: 'a' });
+    const log = createWriteStream(logFile, { flags: 'a' });
 
     this.stopping = false;
-    const child = spawn(paths.node, ['--enable-source-maps', paths.entry], {
-      cwd: paths.cwd,
-      env: { ...process.env, ...serverEnv(buildDirectory, dataDir, settings) },
+    const child = spawn(launch.command, launch.args, {
+      cwd: launch.cwd,
+      env: { ...process.env, ...launch.env },
       windowsHide: true,
     });
     this.child = child;
@@ -47,23 +44,22 @@ export class ServerProcess {
     for (const stream of [child.stdout, child.stderr]) {
       stream.pipe(log, { end: false });
       createInterface({ input: stream }).on('line', (line) => {
-        const code = pairingCodeFromLog(line);
-        if (code) this.events.onPairingCode(code);
+        this.events.onLine(line);
       });
     }
     child.on('error', (error) => {
-      this.finish(`Could not start the server: ${error.message}`);
+      this.finish(`Could not start: ${error.message}`);
     });
     child.on('exit', (code) => {
       log.end();
       this.finish(
         this.stopping || code === 0
           ? undefined
-          : `The server stopped (exit ${String(code)}). See the logs.`,
+          : `Stopped unexpectedly (exit ${String(code)}). See the logs.`,
       );
     });
 
-    void this.waitUntilHealthy(settings.port);
+    void this.waitUntilHealthy(launch.healthUrl);
   }
 
   stop(): Promise<void> {
@@ -84,12 +80,11 @@ export class ServerProcess {
     this.events.onExit(error);
   }
 
-  private async waitUntilHealthy(port: number) {
+  private async waitUntilHealthy(url: string) {
     const deadline = Date.now() + HEALTH_TIMEOUT_MS;
     while (this.child && Date.now() < deadline) {
       try {
-        const response = await fetch(`http://127.0.0.1:${String(port)}/api/v1/health`);
-        if (response.ok) {
+        if ((await fetch(url)).ok) {
           this.events.onReady();
           return;
         }

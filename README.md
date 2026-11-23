@@ -1,24 +1,27 @@
-# Remote Cockpit Installer
+# App Installer
 
-Installer and updater for [Remote Cockpit](https://github.com/clement75000/Remote-Cockpit), in the style of the FlyByWire installer.
+A Windows installer and updater for apps published on GitHub, in the style of the FlyByWire installer. It offers every app in its built-in [catalog](src/catalog/index.ts). The first app is [Remote Cockpit](https://github.com/clement75000/Remote-Cockpit).
 
-The installer lets you:
+For each app, the installer lets you:
 
-- install the **Stable** build (Remote Cockpit `main`) or the **Development** build (`dev`)
-- check and fix prerequisites: the MSFS Community folder, the MobiFlight WASM module, SimBridge and the firewall rule
-- start and stop Remote Cockpit, and show the address and QR code for the tablet
+- install the **Stable** or the **Development** build, update it, and go back to the previous version
+- check and fix the app's prerequisites (for Remote Cockpit: the MSFS Community folder, the MobiFlight WASM module, SimBridge, the A32NX and the firewall rule)
+- start and stop the app, and show its address, a QR code and the pairing code for a tablet
 
 This repository is private for now.
 
 ## How it works
 
-1. [`build-app.yml`](.github/workflows/build-app.yml) checks out Remote Cockpit at `main` or `dev`, builds it, and packages the server, the web app and a portable Node into a zip. It runs only when started by hand, or when Remote Cockpit's optional trigger fires (off by default). Each build becomes a release `app-<channel>-<commit count>-<sha>`; the newest 5 per channel are kept. Locally: `node scripts/package-app.ts --app <built Remote-Cockpit checkout> --channel stable`.
-2. The builds are listed in `releases.json`, an asset of the `index` release. Its schema in [src/core/releases.ts](src/core/releases.ts) is the only contract between the build workflow and the installer.
-3. The installer (Electron, in `src/`) reads `releases.json`, downloads the build, checks its sha256, installs it under `%LOCALAPPDATA%\RemoteCockpit\versions\<version>` and runs it.
+1. **Catalog.** [`src/catalog/`](src/catalog/) describes each app ([`AppDefinition`](src/core/app-definition.ts)): its source repository and branches, how CI packages it, where its builds are published, how to launch it and which prerequisites apply. The installer and CI both read it.
+2. **Build.** [`build-app.yml`](.github/workflows/build-app.yml) checks out an app's repository at the channel's branch, builds it, and packages it into a zip with a portable Node ([`scripts/package-app.ts`](scripts/package-app.ts)). It runs only when started by hand (pick an app, or `all`, and a channel), or when an app repository's opt-in trigger fires. Each build becomes a release `<tagPrefix><channel>-<commit count>-<sha>`; the newest 5 per channel are kept.
+3. **Index.** Each app's builds are listed in its `releases.json`, an asset of its index release. The schema in [src/core/releases.ts](src/core/releases.ts) is the contract between the build workflow and the installer.
+4. **Install.** The installer reads `releases.json`, downloads the build, checks its sha256, installs it under `%LOCALAPPDATA%\AppInstaller\apps\<app>\versions\<version>` and runs it.
+
+To add an app, see [docs/adding-an-app.md](docs/adding-an-app.md).
 
 ## Setup
 
-- [Set up the app repository token](docs/app-repo-token.md), needed while Remote-Cockpit is private.
+- [Set up the app repository token](docs/app-repo-token.md), needed while an app's repository is private.
 - [Give the installer access to the builds](docs/installer-token.md): the token each user saves in the installer while the builds are private.
 - [Automatic builds on push](docs/auto-build.md), opt-in and off by default.
 
@@ -32,16 +35,25 @@ node node_modules/electron/install.js   # once: downloads the Electron binary
 pnpm lint && pnpm typecheck && pnpm test
 pnpm start                              # build and open the installer window
 pnpm dist                               # setup + portable exe in release/ (or use the Build installer workflow)
+node scripts/package-app.ts --app remote-cockpit --source <built checkout> --channel stable
 ```
 
 Layout:
 
-- `src/core/`: pure, tested logic (release index, download source, install/rollback, launch settings, prerequisite checks and the MobiFlight install)
-- `src/main/`: Electron main process (controller, server process, settings and encrypted token)
+- `src/catalog/`: the apps the installer offers
+- `src/core/`: pure, tested logic (app definition, release index, download source, install/rollback, launch, settings and migration, prerequisite checks, the MobiFlight install)
+- `src/main/`: Electron main process (one controller per app, server process, settings and encrypted token)
 - `src/preload/`: the `window.installer` bridge
 - `src/renderer/`: the window (React + Fluent UI). Colours come from Fluent tokens; literals live only in `src/renderer/theme.ts`.
+- `scripts/`: packaging, the CI plan and the index update
 
-The installer keeps everything in `%LOCALAPPDATA%\RemoteCockpit`: `versions/` (current and previous build), `data/` (the server's data, including pairings), `logs/`, `settings.json` and the encrypted GitHub token.
+The installer keeps everything in `%LOCALAPPDATA%\AppInstaller`:
+
+- `apps/<app>/versions/` (current and previous build) and `apps/<app>/install.json`
+- `apps/<app>/data/` (the app's own data; for Remote Cockpit, the pairings)
+- `logs/<app>.log`, `settings.json` and the encrypted GitHub token
+
+An older `%LOCALAPPDATA%\RemoteCockpit` folder, from before the catalog, is moved there on first start. The installer's name and data folder are set in [src/main/product.ts](src/main/product.ts), `package.json` (`productName`) and `electron-builder.yml`.
 
 To release the installer, bump `version` in `package.json` and push a tag `installer-v<version>`.
 

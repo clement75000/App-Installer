@@ -1,24 +1,26 @@
 import { join } from 'node:path';
 import { app, BrowserWindow, ipcMain, shell } from 'electron';
 import { z } from 'zod';
-import { channelSchema } from '../core/releases.ts';
+import { installerPaths, migrateLegacyLayout } from '../core/migrate.ts';
 import type { PrerequisiteFix } from '../core/prerequisites.ts';
+import { channelSchema } from '../core/releases.ts';
 import { IPC, type InstallerStatus } from '../shared/ipc.ts';
 import { InstallerController } from './controller.ts';
-import { installerPaths } from './paths.ts';
+import { PRODUCT } from './product.ts';
 
-const paths = installerPaths(process.env.LOCALAPPDATA ?? app.getPath('userData'));
+const localAppData = process.env.LOCALAPPDATA ?? app.getPath('userData');
+const paths = installerPaths(join(localAppData, PRODUCT.dataFolder));
 let window: BrowserWindow | undefined;
 let controller: InstallerController | undefined;
 
+const appIdSchema = z.string().min(1);
 const settingsPatchSchema = z
   .object({
     channel: channelSchema,
-    port: z.number().int(),
+    port: z.number().int().min(1024).max(65_535),
     lanAccess: z.boolean(),
   })
   .partial();
-
 const prerequisiteFixSchema = z.enum([
   'choose-community',
   'install-mobiflight',
@@ -33,11 +35,11 @@ function publish(status: InstallerStatus) {
 
 function createWindow() {
   window = new BrowserWindow({
-    width: 960,
+    width: 1040,
     height: 720,
-    minWidth: 640,
+    minWidth: 720,
     minHeight: 560,
-    title: 'Remote Cockpit Installer',
+    title: PRODUCT.name,
     autoHideMenuBar: true,
     webPreferences: {
       preload: join(__dirname, 'preload.cjs'),
@@ -58,16 +60,37 @@ function createWindow() {
   });
 }
 
+/** Registers a handler whose first argument is an app id from the catalog. */
+function forApp(
+  channel: string,
+  c: InstallerController,
+  handle: (appId: string, ...args: unknown[]) => Promise<void>,
+) {
+  ipcMain.handle(channel, (_event, appId: unknown, ...args: unknown[]) => {
+    const id = appIdSchema.parse(appId);
+    c.app(id); // rejects ids outside the catalog
+    return handle(id, ...args);
+  });
+}
+
 function registerIpc(c: InstallerController) {
   ipcMain.handle(IPC.getStatus, () => c.getStatus());
-  ipcMain.handle(IPC.checkForUpdates, () => c.checkForUpdates());
-  ipcMain.handle(IPC.install, () => c.install());
-  ipcMain.handle(IPC.rollback, () => c.rollback());
-  ipcMain.handle(IPC.start, () => c.start());
-  ipcMain.handle(IPC.stop, () => c.stop());
-  ipcMain.handle(IPC.updateSettings, (_event, patch: unknown) =>
-    c.updateSettings(settingsPatchSchema.parse(patch)),
+  forApp(IPC.selectApp, c, (id) => c.selectApp(id));
+  forApp(IPC.checkForUpdates, c, (id) => c.app(id).checkForUpdates());
+  forApp(IPC.install, c, (id) => c.app(id).install());
+  forApp(IPC.rollback, c, (id) => c.app(id).rollback());
+  forApp(IPC.start, c, (id) => c.app(id).start());
+  forApp(IPC.stop, c, (id) => c.app(id).stop());
+  forApp(IPC.updateAppSettings, c, (id, patch) =>
+    c.updateAppSettings(id, settingsPatchSchema.parse(patch)),
   );
+  forApp(IPC.checkPrerequisites, c, (id) => c.app(id).checkPrerequisites());
+  forApp(IPC.fixPrerequisite, c, (id, kind) =>
+    c.app(id).fixPrerequisite(prerequisiteFixSchema.parse(kind), window),
+  );
+  forApp(IPC.openLogs, c, async () => {
+    await shell.openPath(paths.logs);
+  });
   ipcMain.handle(IPC.setToken, (_event, token: unknown) =>
     c.setToken(z.string().nullable().parse(token)),
   );
@@ -76,13 +99,6 @@ function registerIpc(c: InstallerController) {
     if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
       await shell.openExternal(parsed.href);
     }
-  });
-  ipcMain.handle(IPC.checkPrerequisites, () => c.checkPrerequisites());
-  ipcMain.handle(IPC.fixPrerequisite, (_event, kind: unknown) =>
-    c.fixPrerequisite(prerequisiteFixSchema.parse(kind), window),
-  );
-  ipcMain.handle(IPC.openLogs, async () => {
-    await shell.openPath(paths.logs);
   });
 }
 
@@ -95,16 +111,19 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   void app.whenReady().then(async () => {
+    await migrateLegacyLayout(join(localAppData, PRODUCT.legacyDataFolder), paths);
     controller = await InstallerController.create(paths, app.getVersion(), publish);
     registerIpc(controller);
     createWindow();
-    void controller.checkForUpdates();
-    void controller.checkPrerequisites();
+    for (const appController of controller.all()) {
+      void appController.checkForUpdates();
+      void appController.checkPrerequisites();
+    }
   });
 
-  // The server belongs to the installer: closing the window stops it.
+  // The apps' servers belong to the installer: closing the window stops them.
   app.on('window-all-closed', () => {
-    void (controller?.stop() ?? Promise.resolve()).finally(() => {
+    void (controller?.stopAll() ?? Promise.resolve()).finally(() => {
       app.quit();
     });
   });
