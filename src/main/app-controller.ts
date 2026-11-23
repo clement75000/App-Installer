@@ -184,12 +184,12 @@ export class AppController {
     return resolveAppSettings(this.shared.settings(), this.app.id, this.app.launch.defaultPort);
   }
 
-  /** Where this app's builds come from, depending on how access to them is granted. */
+  /**
+   * Where this app's builds come from. Every app is `access.kind === 'github-token'` today; a
+   * `license` kind will add its own source here (docs/licensing.md).
+   */
   private source(): GithubReleaseSource {
-    switch (this.app.access.kind) {
-      case 'github-token':
-        return new GithubReleaseSource({ ...this.app.releases, token: this.shared.token() });
-    }
+    return new GithubReleaseSource({ ...this.app.releases, token: this.shared.token() });
   }
 
   /** Stops the server around `work` and starts it again if it was running. */
