@@ -19,6 +19,7 @@ This repository is private for now.
 ## Setup
 
 - [Set up the app repository token](docs/app-repo-token.md), needed while Remote-Cockpit is private.
+- [Automatic builds on push](docs/auto-build.md), opt-in and off by default.
 
 ## Development
 
