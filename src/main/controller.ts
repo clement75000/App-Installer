@@ -1,5 +1,5 @@
 import { APPS } from '../catalog/index.ts';
-import { appPaths, type InstallerPaths } from '../core/migrate.ts';
+import { appPaths, type InstallerPaths } from '../core/paths.ts';
 import { appSettingsSchema, settingsSchema, type Settings } from '../core/state.ts';
 import type { AppSettingsPatch, InstallerStatus } from '../shared/ipc.ts';
 import { AppController, type SharedContext } from './app-controller.ts';

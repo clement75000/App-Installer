@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { app, BrowserWindow, ipcMain, shell } from 'electron';
 import { z } from 'zod';
-import { installerPaths, migrateLegacyLayout } from '../core/migrate.ts';
+import { installerPaths } from '../core/paths.ts';
 import type { PrerequisiteFix } from '../core/prerequisites.ts';
 import { channelSchema } from '../core/releases.ts';
 import { IPC, type InstallerStatus } from '../shared/ipc.ts';
@@ -111,7 +111,6 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   void app.whenReady().then(async () => {
-    await migrateLegacyLayout(join(localAppData, PRODUCT.legacyDataFolder), paths);
     controller = await InstallerController.create(paths, app.getVersion(), publish);
     registerIpc(controller);
     createWindow();

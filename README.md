@@ -41,7 +41,7 @@ node scripts/package-app.ts --app remote-cockpit --source <built checkout> --cha
 Layout:
 
 - `src/catalog/`: the apps the installer offers
-- `src/core/`: pure, tested logic (app definition, release index, download source, install/rollback, launch, settings and migration, prerequisite checks, the MobiFlight install)
+- `src/core/`: pure, tested logic (app definition, release index, download source, install/rollback, launch, settings and paths, prerequisite checks, the MobiFlight install)
 - `src/main/`: Electron main process (one controller per app, server process, settings and encrypted token)
 - `src/preload/`: the `window.installer` bridge
 - `src/renderer/`: the window (React + Fluent UI). Colours come from Fluent tokens; literals live only in `src/renderer/theme.ts`.
@@ -53,7 +53,7 @@ The installer keeps everything in `%LOCALAPPDATA%\AppInstaller`:
 - `apps/<app>/data/` (the app's own data; for Remote Cockpit, the pairings)
 - `logs/<app>.log`, `settings.json` and the encrypted GitHub token
 
-An older `%LOCALAPPDATA%\RemoteCockpit` folder, from before the catalog, is moved there on first start. The installer's name and data folder are set in [src/main/product.ts](src/main/product.ts), `package.json` (`productName`) and `electron-builder.yml`.
+The installer's name and data folder are set in [src/main/product.ts](src/main/product.ts), `package.json` (`productName`) and `electron-builder.yml`.
 
 To release the installer, bump `version` in `package.json` and push a tag `installer-v<version>`.
 

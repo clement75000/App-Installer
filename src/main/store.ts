@@ -1,7 +1,7 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { safeStorage } from 'electron';
-import type { InstallerPaths } from '../core/migrate.ts';
+import type { InstallerPaths } from '../core/paths.ts';
 import { defaultSettings, parseStored, settingsSchema, type Settings } from '../core/state.ts';
 
 export async function loadSettings(paths: InstallerPaths): Promise<Settings> {

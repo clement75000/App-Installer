@@ -1,9 +1,6 @@
 import { z } from 'zod';
 import { appBuildSchema, channelSchema, type Channel } from './releases.ts';
 
-/** The only app before the catalog; its old flat settings are moved under this id. */
-export const LEGACY_APP_ID = 'remote-cockpit';
-
 export const appSettingsSchema = z.object({
   channel: channelSchema.default('stable'),
   /** Unset: the app's default port. */
@@ -20,28 +17,14 @@ export interface AppSettings {
   lanAccess: boolean;
 }
 
-const recordSchema = z.record(z.string(), z.unknown());
-
-/** Settings written before the catalog had `channel`, `port` and `lanAccess` at the top. */
-export function migrateSettings(raw: unknown): unknown {
-  const parsed = recordSchema.safeParse(raw);
-  if (!parsed.success || 'apps' in parsed.data) return raw;
-  const { channel, port, lanAccess, ...rest } = parsed.data;
-  if (channel === undefined && port === undefined && lanAccess === undefined) return raw;
-  return { ...rest, apps: { [LEGACY_APP_ID]: { channel, port, lanAccess } } };
-}
-
 /** Installer settings, stored as JSON in the installer's data folder. */
-export const settingsSchema = z.preprocess(
-  migrateSettings,
-  z.object({
-    /** App shown when the installer opens. */
-    selectedApp: z.string().optional(),
-    /** MSFS Community folder chosen by hand; detected from UserCfg.opt when unset. */
-    communityFolder: z.string().min(1).optional(),
-    apps: z.record(z.string(), appSettingsSchema).default({}),
-  }),
-);
+export const settingsSchema = z.object({
+  /** App shown when the installer opens. */
+  selectedApp: z.string().optional(),
+  /** MSFS Community folder chosen by hand; detected from UserCfg.opt when unset. */
+  communityFolder: z.string().min(1).optional(),
+  apps: z.record(z.string(), appSettingsSchema).default({}),
+});
 export type Settings = z.infer<typeof settingsSchema>;
 
 export const defaultSettings: Settings = settingsSchema.parse({});

@@ -4,7 +4,7 @@ import type { AppDefinition } from '../core/app-definition.ts';
 import { GithubReleaseSource } from '../core/github-source.ts';
 import { buildDir, installBuild, readInstallState, rollback } from '../core/install.ts';
 import { resolveLaunch, serverUrls } from '../core/launch.ts';
-import type { AppPaths } from '../core/migrate.ts';
+import type { AppPaths } from '../core/paths.ts';
 import type { PrerequisiteFix } from '../core/prerequisites.ts';
 import { isInstallerSupported, latestBuild, type ReleaseIndex } from '../core/releases.ts';
 import { resolveAppSettings, type AppSettings, type Settings } from '../core/state.ts';

@@ -6,6 +6,4 @@ export const PRODUCT = {
   name: 'App Installer',
   /** %LOCALAPPDATA%\<dataFolder> */
   dataFolder: 'AppInstaller',
-  /** Single-app layout from before the catalog, migrated on first start. */
-  legacyDataFolder: 'RemoteCockpit',
 } as const;
