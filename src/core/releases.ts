@@ -67,3 +67,33 @@ export function compareVersions(a: string, b: string): number {
 export function isInstallerSupported(index: ReleaseIndex, installerVersion: string): boolean {
   return compareVersions(installerVersion, index.minInstallerVersion) >= 0;
 }
+
+export function emptyIndex(minInstallerVersion: string): ReleaseIndex {
+  return {
+    schemaVersion: RELEASE_INDEX_SCHEMA_VERSION,
+    minInstallerVersion,
+    channels: { stable: [], dev: [] },
+  };
+}
+
+/** GitHub release tag holding a build's zip. */
+export function releaseTag(build: Pick<AppBuild, 'version'>): string {
+  return `app-${build.version}`;
+}
+
+/**
+ * Puts `build` first in its channel, replacing a build of the same version, and keeps the
+ * newest `keep` builds. Returns the builds that no longer fit.
+ */
+export function addBuild(
+  index: ReleaseIndex,
+  build: AppBuild,
+  keep: number,
+): { index: ReleaseIndex; dropped: AppBuild[] } {
+  const others = index.channels[build.channel].filter((b) => b.version !== build.version);
+  const builds = [build, ...others];
+  return {
+    index: { ...index, channels: { ...index.channels, [build.channel]: builds.slice(0, keep) } },
+    dropped: builds.slice(keep),
+  };
+}

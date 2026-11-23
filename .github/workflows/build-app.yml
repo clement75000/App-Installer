@@ -1,0 +1,182 @@
+# Builds Remote-Cockpit for one or both channels, publishes each build as a GitHub release
+# and lists it in releases.json (an asset of the `index` release).
+#
+# Runs only when started by hand, or by Remote-Cockpit's opt-in `notify-installer` trigger
+# (repository_dispatch `app-pushed` with client_payload.branch). There is no schedule.
+name: Build app
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: Channel to build (stable = main, dev = dev)
+        type: choice
+        options: [stable, dev, both]
+        default: stable
+      force:
+        description: Rebuild even if this commit is already published
+        type: boolean
+        default: false
+  repository_dispatch:
+    types: [app-pushed]
+
+permissions:
+  contents: write
+
+env:
+  APP_REPO: clement75000/Remote-Cockpit
+  KEEP_BUILDS: 5
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_CHANNEL: ${{ inputs.channel }}
+          PAYLOAD_BRANCH: ${{ github.event.client_payload.branch }}
+        run: |
+          if [ "$EVENT" = repository_dispatch ]; then
+            case "$PAYLOAD_BRANCH" in
+              main) channels='["stable"]' ;;
+              dev) channels='["dev"]' ;;
+              *) echo "::error::unsupported branch '$PAYLOAD_BRANCH'"; exit 1 ;;
+            esac
+          else
+            case "$INPUT_CHANNEL" in
+              both) channels='["stable","dev"]' ;;
+              *) channels="[\"$INPUT_CHANNEL\"]" ;;
+            esac
+          fi
+          echo "matrix={\"channel\":$channels}" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: plan
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check out Remote-Cockpit
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.APP_REPO }}
+          ref: ${{ matrix.channel == 'stable' && 'main' || 'dev' }}
+          # Needed while Remote-Cockpit is private (docs/app-repo-token.md); empty once public.
+          token: ${{ secrets.APP_REPO_TOKEN || github.token }}
+          path: app
+          fetch-depth: 0
+
+      - name: Work out the version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          sha=$(git -C app rev-parse --short=7 HEAD)
+          count=$(git -C app rev-list --count HEAD)
+          version="${{ matrix.channel }}-$count-$sha"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ "$FORCE" != true ] && gh release view "app-$version" > /dev/null 2>&1; then
+            echo "::notice::$version is already published, skipping (use force to rebuild)"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: pnpm/action-setup@v4
+        if: steps.version.outputs.skip != 'true'
+      - uses: actions/setup-node@v4
+        if: steps.version.outputs.skip != 'true'
+        with:
+          node-version-file: app/.nvmrc
+
+      - name: Build Remote-Cockpit
+        if: steps.version.outputs.skip != 'true'
+        working-directory: app
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+
+      - name: Package
+        if: steps.version.outputs.skip != 'true'
+        run: |
+          pnpm install --frozen-lockfile
+          node scripts/package-app.ts --app app --channel ${{ matrix.channel }} --out out
+
+      - uses: actions/upload-artifact@v4
+        if: steps.version.outputs.skip != 'true'
+        with:
+          name: build-${{ matrix.channel }}
+          path: |
+            out/*.zip
+            out/build-info.json
+          retention-days: 3
+
+  publish:
+    needs: build
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    # One index update at a time across runs.
+    concurrency:
+      group: publish-index
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: build-*
+          path: builds
+
+      - name: Publish builds and update releases.json
+        run: |
+          shopt -s nullglob
+          infos=(builds/*/build-info.json)
+          if [ ${#infos[@]} -eq 0 ]; then echo "Nothing new to publish."; exit 0; fi
+
+          gh release view index > /dev/null 2>&1 || gh release create index \
+            --title "Release index" --notes "releases.json: the builds the installer offers." --latest=false
+          gh release download index --pattern releases.json --dir . --clobber || true
+
+          for info in "${infos[@]}"; do
+            dir=$(dirname "$info")
+            version=$(jq -r .version "$info")
+            channel=$(jq -r .channel "$info")
+            commit=$(jq -r .commit "$info")
+            file=$(jq -r .fileName "$info")
+            tag="app-$version"
+            flags=(--latest=false)
+            [ "$channel" = dev ] && flags+=(--prerelease)
+
+            gh release delete "$tag" --yes --cleanup-tag > /dev/null 2>&1 || true
+            gh release create "$tag" "$dir/$file" "${flags[@]}" --title "Remote Cockpit $version" \
+              --notes "Channel **$channel**, built from $APP_REPO@$commit."
+
+            url="https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$file"
+            dropped=$(node scripts/update-index.ts --index releases.json --build "$info" \
+              --url "$url" --keep "$KEEP_BUILDS")
+            for old in $dropped; do gh release delete "$old" --yes --cleanup-tag || true; done
+          done
+
+          gh release upload index releases.json --clobber
+          {
+            echo '### releases.json'
+            echo '```json'
+            cat releases.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

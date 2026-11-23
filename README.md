@@ -12,8 +12,8 @@ This repository is private for now.
 
 ## How it works
 
-1. `build-app.yml` (planned) checks out Remote Cockpit at `main` or `dev`, builds it, and packages the server, the web app and a portable Node into a zip. It runs only when started by hand, or when Remote Cockpit's optional trigger fires (off by default).
-2. The builds are listed in `releases.json`. Its schema in [src/core/releases.ts](src/core/releases.ts) is the only contract between the build workflow and the installer.
+1. [`build-app.yml`](.github/workflows/build-app.yml) checks out Remote Cockpit at `main` or `dev`, builds it, and packages the server, the web app and a portable Node into a zip. It runs only when started by hand, or when Remote Cockpit's optional trigger fires (off by default). Each build becomes a release `app-<channel>-<commit count>-<sha>`; the newest 5 per channel are kept. Locally: `node scripts/package-app.ts --app <built Remote-Cockpit checkout> --channel stable`.
+2. The builds are listed in `releases.json`, an asset of the `index` release. Its schema in [src/core/releases.ts](src/core/releases.ts) is the only contract between the build workflow and the installer.
 3. The installer (Electron, planned) reads `releases.json`, downloads the build, checks its sha256, installs it under `%LOCALAPPDATA%\RemoteCockpit\versions\<version>` and runs it.
 
 ## Setup

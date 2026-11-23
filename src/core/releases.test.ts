@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addBuild,
   compareVersions,
+  emptyIndex,
   isInstallerSupported,
   latestBuild,
   parseReleaseIndex,
+  releaseTag,
   type AppBuild,
 } from './releases.js';
 
@@ -71,5 +74,24 @@ describe('versions', () => {
     if (!parsed.ok) throw new Error(parsed.error);
     expect(isInstallerSupported(parsed.index, '0.1.9')).toBe(false);
     expect(isInstallerSupported(parsed.index, '0.2.0')).toBe(true);
+  });
+});
+
+describe('addBuild', () => {
+  it('puts the new build first and drops the oldest beyond keep', () => {
+    let current = emptyIndex('0.1.0');
+    for (const v of ['1', '2', '3']) current = addBuild(current, build(v, 'dev'), 2).index;
+    const { index: next, dropped } = addBuild(current, build('4', 'dev'), 2);
+    expect(next.channels.dev.map((b) => b.version)).toEqual(['4', '3']);
+    expect(dropped.map(releaseTag)).toEqual(['app-2']);
+    expect(next.channels.stable).toEqual([]);
+  });
+
+  it('replaces a rebuilt version instead of listing it twice', () => {
+    const first = addBuild(emptyIndex('0.1.0'), build('1', 'stable'), 5).index;
+    const { index: next, dropped } = addBuild(first, { ...build('1', 'stable'), sizeBytes: 2 }, 5);
+    expect(next.channels.stable).toHaveLength(1);
+    expect(next.channels.stable[0]?.sizeBytes).toBe(2);
+    expect(dropped).toEqual([]);
   });
 });
