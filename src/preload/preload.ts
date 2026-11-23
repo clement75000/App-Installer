@@ -19,6 +19,7 @@ const api: InstallerApi = {
   checkForUpdates: (appId) => call(IPC.checkForUpdates, appId),
   install: (appId) => call(IPC.install, appId),
   rollback: (appId) => call(IPC.rollback, appId),
+  uninstall: (appId, keepData) => call(IPC.uninstall, appId, keepData),
   start: (appId) => call(IPC.start, appId),
   stop: (appId) => call(IPC.stop, appId),
   updateAppSettings: (appId, patch) => call(IPC.updateAppSettings, appId, patch),

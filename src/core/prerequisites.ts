@@ -255,6 +255,11 @@ export function firewallScript(rule: string, port: number): string {
   ].join('; ');
 }
 
+/** PowerShell (run elevated) that deletes the rule. */
+export function firewallRemoveScript(rule: string): string {
+  return `Remove-NetFirewallRule -DisplayName ${psQuote(rule)} -ErrorAction SilentlyContinue`;
+}
+
 /** The first port printed by firewallQuery. */
 export function parseFirewallPort(output: string): number | undefined {
   const match = /^\s*(\d+)\s*$/m.exec(output);

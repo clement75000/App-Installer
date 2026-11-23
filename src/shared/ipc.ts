@@ -7,7 +7,8 @@ export type Task =
   | { kind: 'idle' }
   | { kind: 'checking' }
   | { kind: 'downloading'; receivedBytes: number; totalBytes: number | undefined }
-  | { kind: 'installing' };
+  | { kind: 'installing' }
+  | { kind: 'uninstalling' };
 
 export type ServerState = 'stopped' | 'starting' | 'running' | 'stopping' | 'failed';
 
@@ -66,6 +67,8 @@ export interface InstallerApi {
   checkForUpdates(appId: string): Promise<void>;
   install(appId: string): Promise<void>;
   rollback(appId: string): Promise<void>;
+  /** Stops and removes the app, and its firewall rule; `keepData` keeps paired devices and caches. */
+  uninstall(appId: string, keepData: boolean): Promise<void>;
   start(appId: string): Promise<void>;
   stop(appId: string): Promise<void>;
   updateAppSettings(appId: string, patch: AppSettingsPatch): Promise<void>;
@@ -84,6 +87,7 @@ export const IPC = {
   checkForUpdates: 'installer:check',
   install: 'installer:install',
   rollback: 'installer:rollback',
+  uninstall: 'installer:uninstall',
   start: 'installer:start',
   stop: 'installer:stop',
   updateAppSettings: 'installer:update-app-settings',

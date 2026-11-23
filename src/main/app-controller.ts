@@ -2,14 +2,14 @@ import { networkInterfaces } from 'node:os';
 import type { BrowserWindow } from 'electron';
 import type { AppDefinition } from '../core/app-definition.ts';
 import { GithubReleaseSource } from '../core/github-source.ts';
-import { buildDir, installBuild, readInstallState, rollback } from '../core/install.ts';
+import { buildDir, installBuild, readInstallState, rollback, uninstall } from '../core/install.ts';
 import { resolveLaunch, serverUrls } from '../core/launch.ts';
 import type { AppPaths } from '../core/paths.ts';
 import type { PrerequisiteFix } from '../core/prerequisites.ts';
 import { isInstallerSupported, latestBuild, type ReleaseIndex } from '../core/releases.ts';
 import { resolveAppSettings, type AppSettings, type Settings } from '../core/state.ts';
 import type { AppStatus, PrerequisitesStatus, ServerStatus } from '../shared/ipc.ts';
-import { checkPrerequisites, fixPrerequisite } from './prerequisites.ts';
+import { checkPrerequisites, fixPrerequisite, removeFirewallRule } from './prerequisites.ts';
 import { ServerProcess } from './server-process.ts';
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -121,6 +121,18 @@ export class AppController {
         this.update({ installed: await rollback(this.paths.root) });
       }),
     );
+  }
+
+  /** Stops the app, deletes its builds (and data unless `keepData`) and its firewall rule. */
+  async uninstall(keepData: boolean): Promise<void> {
+    await this.runTask(async () => {
+      this.update({ task: { kind: 'uninstalling' } });
+      await this.stop();
+      const installed = await uninstall(this.paths.root, this.paths.data, { keepData });
+      this.update({ installed });
+      await removeFirewallRule(this.app);
+    });
+    void this.checkPrerequisites();
   }
 
   async start(): Promise<void> {

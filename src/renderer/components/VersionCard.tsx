@@ -13,6 +13,7 @@ import {
 } from '@fluentui/react-components';
 import type { AppStatus } from '../../shared/ipc.ts';
 import { describeBuild, describeTask, taskProgress } from '../format.ts';
+import { UninstallButton } from './UninstallButton.tsx';
 
 /** A determinate bar when the progress is known, an indeterminate one otherwise. */
 const progressValue = (value: number | undefined) => (value === undefined ? {} : { value });
@@ -89,6 +90,7 @@ export function VersionCard({ app }: { app: AppStatus }) {
             Go back to {installed.previous.version}
           </Button>
         )}
+        {installed.current && <UninstallButton app={app} disabled={busy} />}
       </div>
     </Card>
   );

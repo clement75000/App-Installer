@@ -9,6 +9,7 @@ import {
   evaluatePrerequisites,
   findSimInstalls,
   firewallQuery,
+  firewallRemoveScript,
   firewallScript,
   packageVersion,
   parseFirewallPort,
@@ -127,6 +128,9 @@ describe('firewall helpers', () => {
     expect(parseFirewallPort('')).toBeUndefined();
     expect(firewallScript('Remote Cockpit', 4380)).toContain(
       '-LocalPort 4380 -Profile Private,Domain',
+    );
+    expect(firewallRemoveScript("It's")).toBe(
+      "Remove-NetFirewallRule -DisplayName 'It''s' -ErrorAction SilentlyContinue",
     );
     expect(firewallQuery("It's")).toContain("-DisplayName 'It''s'");
     expect(Buffer.from(encodePowerShell('Get-Date'), 'base64').toString('utf16le')).toBe(

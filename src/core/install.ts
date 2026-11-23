@@ -84,6 +84,21 @@ export async function rollback(root: string): Promise<InstallState> {
   return state;
 }
 
+/**
+ * Removes the app: every build and install.json, and its data folder unless `keepData`.
+ * The data folder (paired devices, caches) survives so a reinstall picks up where it left off.
+ */
+export async function uninstall(
+  root: string,
+  dataDir: string,
+  { keepData }: { keepData: boolean },
+): Promise<InstallState> {
+  await rm(versionsDir(root), { recursive: true, force: true });
+  await rm(statePath(root), { force: true });
+  if (!keepData) await rm(dataDir, { recursive: true, force: true });
+  return {};
+}
+
 /** Deletes every version folder that is neither current nor previous. */
 export async function prune(root: string, state: InstallState): Promise<void> {
   const keep = new Set([state.current?.version, state.previous?.version]);

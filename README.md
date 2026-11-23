@@ -7,6 +7,7 @@ For each app, the installer lets you:
 - install the **Stable** or the **Development** build, update it, and go back to the previous version
 - check and fix the app's prerequisites (for Remote Cockpit: the MSFS Community folder, the MobiFlight WASM module, SimBridge, the A32NX and the firewall rule)
 - start and stop the app, and show its address, a QR code and the pairing code for a tablet
+- uninstall it: its builds, its firewall rule and, if you choose, its data (paired devices, caches)
 
 This repository is private for now.
 
