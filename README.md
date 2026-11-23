@@ -16,6 +16,10 @@ This repository is private for now.
 2. The builds are listed in `releases.json`. Its schema in [src/core/releases.ts](src/core/releases.ts) is the only contract between the build workflow and the installer.
 3. The installer (Electron, planned) reads `releases.json`, downloads the build, checks its sha256, installs it under `%LOCALAPPDATA%\RemoteCockpit\versions\<version>` and runs it.
 
+## Setup
+
+- [Set up the app repository token](docs/app-repo-token.md), needed while Remote-Cockpit is private.
+
 ## Development
 
 Use Node 24 (see `.nvmrc`) and the pnpm version pinned in `package.json`.
