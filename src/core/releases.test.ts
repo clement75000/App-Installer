@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest';
+import {
+  compareVersions,
+  isInstallerSupported,
+  latestBuild,
+  parseReleaseIndex,
+  type AppBuild,
+} from './releases.js';
+
+const build = (version: string, channel: 'stable' | 'dev'): AppBuild => ({
+  version,
+  channel,
+  commit: 'a058816',
+  builtAt: '2026-11-23T10:00:00Z',
+  url: `https://example.com/remote-cockpit-${version}-${channel}-win-x64.zip`,
+  sha256: 'a'.repeat(64),
+  sizeBytes: 1024,
+});
+
+const index = (stable: AppBuild[], dev: AppBuild[]) => ({
+  schemaVersion: 1,
+  minInstallerVersion: '0.1.0',
+  channels: { stable, dev },
+});
+
+describe('parseReleaseIndex', () => {
+  it('accepts a valid index', () => {
+    const result = parseReleaseIndex(
+      index([build('1.0.0', 'stable')], [build('1.1.0-dev', 'dev')]),
+    );
+    expect(result.ok).toBe(true);
+  });
+
+  it('rejects an unknown schema version', () => {
+    const result = parseReleaseIndex({ ...index([], []), schemaVersion: 2 });
+    expect(result.ok).toBe(false);
+  });
+
+  it('rejects a bad checksum', () => {
+    const result = parseReleaseIndex(index([{ ...build('1.0.0', 'stable'), sha256: 'nope' }], []));
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toContain('sha256');
+  });
+
+  it('rejects a build listed under the wrong channel', () => {
+    const result = parseReleaseIndex(index([build('1.0.0', 'dev')], []));
+    expect(result).toEqual({ ok: false, error: 'build 1.0.0 is listed under stable' });
+  });
+});
+
+describe('latestBuild', () => {
+  it('returns the first build of the channel, or undefined', () => {
+    const parsed = parseReleaseIndex(
+      index([build('1.1.0', 'stable'), build('1.0.0', 'stable')], []),
+    );
+    if (!parsed.ok) throw new Error(parsed.error);
+    expect(latestBuild(parsed.index, 'stable')?.version).toBe('1.1.0');
+    expect(latestBuild(parsed.index, 'dev')).toBeUndefined();
+  });
+});
+
+describe('versions', () => {
+  it('compares x.y.z numerically', () => {
+    expect(compareVersions('1.10.0', '1.9.0')).toBeGreaterThan(0);
+    expect(compareVersions('1.0.0', '1.0.0')).toBe(0);
+    expect(compareVersions('0.9.9', '1.0.0')).toBeLessThan(0);
+  });
+
+  it('checks the minimum installer version', () => {
+    const parsed = parseReleaseIndex({ ...index([], []), minInstallerVersion: '0.2.0' });
+    if (!parsed.ok) throw new Error(parsed.error);
+    expect(isInstallerSupported(parsed.index, '0.1.9')).toBe(false);
+    expect(isInstallerSupported(parsed.index, '0.2.0')).toBe(true);
+  });
+});
