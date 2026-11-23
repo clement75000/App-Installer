@@ -89,7 +89,7 @@ export class GithubReleaseSource {
     onProgress?: Progress,
   ): Promise<Buffer> {
     const response = await this.fetch(url, { headers });
-    if (!response.ok) throw new ReleaseSourceError(describeFailure(response.status, this.options));
+    if (!response.ok) throw new ReleaseSourceError(describeFailure(response, this.options));
     const total = Number(response.headers.get('content-length')) || undefined;
     if (!response.body) return Buffer.alloc(0);
 
@@ -104,12 +104,25 @@ export class GithubReleaseSource {
   }
 }
 
-function describeFailure(status: number, options: ReleaseSourceOptions): string {
-  if (status === 404 && !options.token) {
-    return 'Builds not found. The repository may be private: add a GitHub token in Settings.';
+export function describeFailure(response: Response, options: ReleaseSourceOptions): string {
+  const repo = `${options.owner}/${options.repo}`;
+  const { status } = response;
+  if (status === 403 && response.headers.get('x-ratelimit-remaining') === '0') {
+    return 'GitHub limits how often it can be asked. Try again in a few minutes.';
   }
-  if (status === 401 || status === 403 || (status === 404 && options.token)) {
-    return 'GitHub refused the token. Check that it is valid and can read the releases.';
+  if (!options.token) {
+    return status === 404
+      ? `Builds not found. ${repo} is private: add a GitHub token in Settings.`
+      : `GitHub answered HTTP ${String(status)}.`;
   }
-  return `GitHub answered HTTP ${String(status)}.`;
+  switch (status) {
+    case 401:
+      return 'The GitHub token is invalid or has expired. Create a new one and save it in Settings.';
+    case 403:
+      return `The GitHub token can't read ${repo}. Give it Contents: Read-only on that repository.`;
+    case 404:
+      return `The GitHub token can't see ${repo}. Give it access to that repository (Contents: Read-only); a token for Remote-Cockpit alone isn't enough.`;
+    default:
+      return `GitHub answered HTTP ${String(status)}.`;
+  }
 }

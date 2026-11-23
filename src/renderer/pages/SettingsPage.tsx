@@ -4,6 +4,7 @@ import {
   CardHeader,
   Field,
   Input,
+  Link,
   makeStyles,
   SpinButton,
   Switch,
@@ -12,6 +13,7 @@ import {
 } from '@fluentui/react-components';
 import { useState } from 'react';
 import type { InstallerStatus } from '../../shared/ipc.ts';
+import { TOKEN_HELP_URL } from '../../shared/links.ts';
 
 const useStyles = makeStyles({
   page: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalL },
@@ -60,7 +62,12 @@ export function SettingsPage({ status }: { status: InstallerStatus }) {
           header={<Text weight="semibold">GitHub access</Text>}
           description="While the builds are private, a GitHub token with read access to Remote-Cockpit-Installer is needed. It is stored encrypted for your Windows account."
         />
-        <Text>{status.hasToken ? 'A token is saved.' : 'No token saved.'}</Text>
+        <Text>
+          {status.hasToken ? 'A token is saved.' : 'No token saved.'}{' '}
+          <Link onClick={() => void window.installer.openUrl(TOKEN_HELP_URL)}>
+            How to create a token
+          </Link>
+        </Text>
         <div className={styles.row}>
           <Field label="Token">
             <Input

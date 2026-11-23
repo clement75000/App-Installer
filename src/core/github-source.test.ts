@@ -77,9 +77,27 @@ describe('GithubReleaseSource with a token', () => {
     await expect(src.downloadBuild(build)).rejects.toThrow(ReleaseSourceError);
   });
 
-  it('explains a refused token', async () => {
+  it('explains an invalid or expired token', async () => {
     const { src } = source('bad', () => reply('', 401));
-    await expect(src.fetchIndex()).rejects.toThrow(/refused the token/);
+    await expect(src.fetchIndex()).rejects.toThrow(/invalid or has expired/);
+  });
+
+  it('explains a token without access to the repository', async () => {
+    const { src } = source('other-repo', () => reply('', 404));
+    await expect(src.fetchIndex()).rejects.toThrow("The GitHub token can't see o/r.");
+  });
+
+  it('explains a token without read permission', async () => {
+    const { src } = source('no-contents', () => reply('', 403));
+    await expect(src.fetchIndex()).rejects.toThrow(/Contents: Read-only/);
+  });
+
+  it('recognises the rate limit', async () => {
+    const { src } = source(
+      undefined,
+      () => new Response('', { status: 403, headers: { 'x-ratelimit-remaining': '0' } }),
+    );
+    await expect(src.fetchIndex()).rejects.toThrow(/Try again in a few minutes/);
   });
 
   it('reports other HTTP errors', async () => {
