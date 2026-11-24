@@ -125,20 +125,21 @@ export async function checkPrerequisites(
   const community = await resolveCommunity(settings);
   const inCommunity = (pkg: string) =>
     community ? packageVersion(community.path, pkg) : Promise.resolve(undefined);
-  const [mobiflight, simbridgeInstalled, a32nx, running, coherent, port, latest] = await Promise.all([
-    inCommunity(PACKAGES.mobiflight),
-    inCommunity(PACKAGES.simbridge),
-    inCommunity(PACKAGES.a32nx),
-    wants('simbridge') ? simbridgeRunning() : false,
-    wants('coherent') ? coherentDebuggerUp() : false,
-    wants('firewall') ? firewallPort(app.firewallRule) : undefined,
-    wants('mobiflight')
-      ? latestMobiflight().then(
-          (release) => release.version,
-          () => undefined, // offline or rate-limited: just don't suggest an update
-        )
-      : undefined,
-  ]);
+  const [mobiflight, simbridgeInstalled, a32nx, running, coherent, port, latest] =
+    await Promise.all([
+      inCommunity(PACKAGES.mobiflight),
+      inCommunity(PACKAGES.simbridge),
+      inCommunity(PACKAGES.a32nx),
+      wants('simbridge') ? simbridgeRunning() : false,
+      wants('coherent') ? coherentDebuggerUp() : false,
+      wants('firewall') ? firewallPort(app.firewallRule) : undefined,
+      wants('mobiflight')
+        ? latestMobiflight().then(
+            (release) => release.version,
+            () => undefined, // offline or rate-limited: just don't suggest an update
+          )
+        : undefined,
+    ]);
   return evaluatePrerequisites(
     {
       community,

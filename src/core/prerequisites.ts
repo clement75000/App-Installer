@@ -77,12 +77,7 @@ export async function packageVersion(
 }
 
 export type PrerequisiteId =
-  | 'community'
-  | 'mobiflight'
-  | 'simbridge'
-  | 'a32nx'
-  | 'coherent'
-  | 'firewall';
+  'community' | 'mobiflight' | 'simbridge' | 'a32nx' | 'coherent' | 'firewall';
 export type PrerequisiteState = 'ok' | 'missing' | 'warning' | 'info';
 export type PrerequisiteFix =
   | 'choose-community'
