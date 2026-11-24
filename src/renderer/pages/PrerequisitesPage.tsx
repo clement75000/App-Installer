@@ -7,10 +7,18 @@ import {
   Text,
   tokens,
 } from '@fluentui/react-components';
+import { ArrowClockwise20Regular } from '@fluentui/react-icons';
 import type { AppStatus } from '../../shared/ipc.ts';
 import { PrerequisiteRow } from '../components/PrerequisiteRow.tsx';
+import { useSurfaceStyles } from '../motion.ts';
 
 const useStyles = makeStyles({
+  action: {
+    whiteSpace: 'nowrap',
+    flexShrink: 0,
+    height: '32px',
+    minWidth: '136px',
+  },
   list: {
     display: 'flex',
     flexDirection: 'column',
@@ -21,20 +29,23 @@ const useStyles = makeStyles({
 });
 
 export function PrerequisitesPage({ app }: { app: AppStatus }) {
+  const surfaceStyles = useSurfaceStyles();
   const styles = useStyles();
   const { items, checking, fixing } = app.prerequisites;
 
   return (
-    <Card>
+    <Card className={surfaceStyles.card}>
       <CardHeader
         header={<Text weight="semibold">Prerequisites</Text>}
         description={`What ${app.name} needs on this PC.`}
         action={
           <Button
+            className={styles.action}
             disabled={checking || fixing !== undefined}
+            icon={checking ? <Spinner size="tiny" /> : <ArrowClockwise20Regular />}
             onClick={() => void window.installer.checkPrerequisites(app.id)}
           >
-            Check again
+            {checking ? 'Checking…' : 'Check again'}
           </Button>
         }
       />

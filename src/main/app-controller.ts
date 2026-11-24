@@ -1,16 +1,23 @@
 import { networkInterfaces } from 'node:os';
+import { join } from 'node:path';
 import type { BrowserWindow } from 'electron';
 import type { AppDefinition } from '../core/app-definition.ts';
 import { GithubReleaseSource } from '../core/github-source.ts';
 import { buildDir, installBuild, readInstallState, rollback, uninstall } from '../core/install.ts';
 import { resolveLaunch, serverUrls } from '../core/launch.ts';
-import type { AppPaths } from '../core/paths.ts';
+import { appPaths, defaultAppRoot, type AppPaths, type InstallerPaths } from '../core/paths.ts';
 import type { PrerequisiteFix } from '../core/prerequisites.ts';
+import { isEmptyFolder, moveAppFolder, sameFolder } from '../core/relocate.ts';
 import { isInstallerSupported, latestBuild, type ReleaseIndex } from '../core/releases.ts';
 import { resolveAppSettings, type AppSettings, type Settings } from '../core/state.ts';
 import type { AppStatus, PrerequisitesStatus, ServerStatus } from '../shared/ipc.ts';
 import { checkPrerequisites, fixPrerequisite, removeFirewallRule } from './prerequisites.ts';
 import { ServerProcess } from './server-process.ts';
+
+function folderStatus(paths: InstallerPaths, appId: string, root: string) {
+  const defaultPath = defaultAppRoot(paths, appId);
+  return { path: root, defaultPath, isDefault: sameFolder(root, defaultPath) };
+}
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -18,6 +25,9 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
 export interface SharedContext {
   installerVersion: string;
   settings(): Settings;
+  paths: InstallerPaths;
+  /** Saves the app's chosen folder; undefined goes back to the default. */
+  setInstallFolder(appId: string, folder: string | undefined): Promise<void>;
   token(): string | undefined;
   setCommunityFolder(folder: string): Promise<void>;
   changed(): void;
@@ -29,7 +39,7 @@ export class AppController {
   private status: AppStatus;
   private index: ReleaseIndex | undefined;
   private readonly server: ServerProcess;
-  private readonly paths: AppPaths;
+  private paths: AppPaths;
   private readonly shared: SharedContext;
 
   private constructor(
@@ -56,13 +66,16 @@ export class AppController {
     });
   }
 
-  static async create(app: AppDefinition, paths: AppPaths, shared: SharedContext) {
+  static async create(app: AppDefinition, shared: SharedContext) {
+    const folder = shared.settings().apps[app.id]?.installFolder;
+    const paths = appPaths(shared.paths, app.id, folder);
     return new AppController(app, paths, shared, {
       id: app.id,
       name: app.name,
       description: app.description,
       pairs: app.launch.pairingCode !== undefined,
       settings: resolveAppSettings(shared.settings(), app.id, app.launch.defaultPort),
+      folder: folderStatus(shared.paths, app.id, paths.root),
       installed: await readInstallState(paths.root),
       latest: undefined,
       installerTooOld: false,
@@ -133,6 +146,34 @@ export class AppController {
       await removeFirewallRule(this.app);
     });
     void this.checkPrerequisites();
+  }
+
+  /**
+   * Moves the app's builds and data to `chosen` (undefined: the default folder). An empty folder
+   * is used as is; any other gets a subfolder named after the app, so uninstalling never touches
+   * the person's own files.
+   */
+  async moveTo(chosen: string | undefined): Promise<void> {
+    await this.runTask(async () => {
+      const defaultRoot = defaultAppRoot(this.shared.paths, this.app.id);
+      let target = chosen ?? defaultRoot;
+      if (chosen && !sameFolder(chosen, this.paths.root) && !(await isEmptyFolder(chosen))) {
+        target = join(chosen, this.app.id);
+      }
+      if (sameFolder(target, this.paths.root)) return;
+      this.update({ task: { kind: 'moving' } });
+      await this.whileStopped(async () => {
+        await moveAppFolder(this.paths.root, target);
+        const custom = sameFolder(target, defaultRoot) ? undefined : target;
+        this.paths = appPaths(this.shared.paths, this.app.id, custom);
+        await this.shared.setInstallFolder(this.app.id, custom);
+        this.update({ folder: folderStatus(this.shared.paths, this.app.id, this.paths.root) });
+      });
+    });
+  }
+
+  get installFolder(): string {
+    return this.paths.root;
   }
 
   async start(): Promise<void> {

@@ -1,4 +1,5 @@
 import {
+  Avatar,
   Link,
   makeStyles,
   MessageBar,
@@ -10,6 +11,7 @@ import {
 } from '@fluentui/react-components';
 import { useState } from 'react';
 import type { AppStatus } from '../../shared/ipc.ts';
+import { enter } from '../motion.ts';
 import { AppSettingsPage } from './AppSettingsPage.tsx';
 import { HomePage } from './HomePage.tsx';
 import { PrerequisitesPage } from './PrerequisitesPage.tsx';
@@ -19,7 +21,15 @@ const PAGES: readonly Page[] = ['home', 'prerequisites', 'settings'];
 const isPage = (value: unknown): value is Page => PAGES.some((page) => page === value);
 
 const useStyles = makeStyles({
-  header: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalXS },
+  header: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalL, ...enter },
+  heading: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: tokens.spacingVerticalXXS,
+    minWidth: 0,
+  },
+  description: { color: tokens.colorNeutralForeground2 },
+  page: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalM, ...enter },
 });
 
 const needsAttention = (app: AppStatus) =>
@@ -35,10 +45,13 @@ export function AppView({ app }: { app: AppStatus }) {
   return (
     <>
       <header className={styles.header}>
-        <Text as="h2" size={600} weight="semibold">
-          {app.name}
-        </Text>
-        <Text>{app.description}</Text>
+        <Avatar name={app.name} size={48} shape="square" color="colorful" aria-hidden />
+        <div className={styles.heading}>
+          <Text as="h2" size={600} weight="semibold">
+            {app.name}
+          </Text>
+          <Text className={styles.description}>{app.description}</Text>
+        </div>
       </header>
       <TabList
         selectedValue={page}
@@ -71,9 +84,11 @@ export function AppView({ app }: { app: AppStatus }) {
           </MessageBarBody>
         </MessageBar>
       )}
-      {page === 'home' && <HomePage app={app} />}
-      {page === 'prerequisites' && <PrerequisitesPage app={app} />}
-      {page === 'settings' && <AppSettingsPage app={app} />}
+      <div key={page} className={styles.page}>
+        {page === 'home' && <HomePage app={app} />}
+        {page === 'prerequisites' && <PrerequisitesPage app={app} />}
+        {page === 'settings' && <AppSettingsPage app={app} />}
+      </div>
     </>
   );
 }

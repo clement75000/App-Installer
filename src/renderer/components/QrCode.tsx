@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { qrColors } from '../theme.ts';
 
 const useStyles = makeStyles({
-  image: { width: '160px', height: '160px', borderRadius: tokens.borderRadiusMedium },
+  image: { width: '128px', height: '128px', borderRadius: tokens.borderRadiusMedium },
 });
 
 export function QrCode({ value, label }: { value: string; label: string }) {

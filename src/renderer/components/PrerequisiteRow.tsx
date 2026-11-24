@@ -14,6 +14,8 @@ const useStyles = makeStyles({
   text: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalXXS },
   title: { display: 'flex', gap: tokens.spacingHorizontalS, alignItems: 'center' },
   detail: { color: tokens.colorNeutralForeground2, overflowWrap: 'anywhere' },
+  // Same fixed height as the card's "Check again" button, which carries an icon.
+  fix: { height: '32px', minWidth: '136px', whiteSpace: 'nowrap' },
 });
 
 const BADGES: Record<
@@ -53,6 +55,7 @@ export function PrerequisiteRow({
       </div>
       {fix && (
         <Button
+          className={styles.fix}
           appearance={item.state === 'ok' || item.state === 'info' ? 'secondary' : 'primary'}
           disabled={fixing !== undefined}
           {...(running ? { icon: <Spinner size="tiny" /> } : {})}

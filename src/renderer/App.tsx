@@ -5,42 +5,45 @@ import {
   MessageBarBody,
   Spinner,
   tokens,
-  webDarkTheme,
-  webLightTheme,
 } from '@fluentui/react-components';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Sidebar, type View } from './components/Sidebar.tsx';
 import { AppView } from './pages/AppView.tsx';
 import { InstallerSettingsPage } from './pages/InstallerSettingsPage.tsx';
+import { buildTheme, useAppearance } from './theme.ts';
 import { useInstallerStatus, usePrefersDark } from './useInstaller.ts';
 
 const useStyles = makeStyles({
   shell: {
-    minHeight: '100vh',
+    height: '100vh',
     display: 'grid',
-    gridTemplateColumns: 'minmax(200px, 240px) 1fr',
+    gridTemplateColumns: 'minmax(220px, 260px) 1fr',
     backgroundColor: tokens.colorNeutralBackground2,
   },
+  scroller: { overflowY: 'auto', scrollbarGutter: 'stable' },
   main: {
-    padding: tokens.spacingHorizontalXL,
+    padding: `${tokens.spacingVerticalXL} clamp(16px, 3vw, 32px)`,
     display: 'flex',
     flexDirection: 'column',
-    gap: tokens.spacingVerticalL,
-    maxWidth: '880px',
-    width: '100%',
+    gap: tokens.spacingVerticalM,
+    maxWidth: '1040px',
+    marginInline: 'auto',
     boxSizing: 'border-box',
   },
 });
 
 export function App() {
   const styles = useStyles();
-  const dark = usePrefersDark();
+  const systemDark = usePrefersDark();
+  const { mode, accent } = useAppearance();
+  const dark = mode === 'system' ? systemDark : mode === 'dark';
+  const theme = useMemo(() => buildTheme(accent, dark), [accent, dark]);
   const status = useInstallerStatus();
   const [view, setView] = useState<View>('app');
   const app = status?.apps.find((candidate) => candidate.id === status.selectedApp);
 
   return (
-    <FluentProvider theme={dark ? webDarkTheme : webLightTheme}>
+    <FluentProvider theme={theme}>
       <div className={styles.shell}>
         {status && (
           <Sidebar
@@ -55,16 +58,18 @@ export function App() {
             }}
           />
         )}
-        <main className={styles.main}>
-          {!status && <Spinner label="Loading…" />}
-          {status?.error && (
-            <MessageBar intent="error">
-              <MessageBarBody>{status.error}</MessageBarBody>
-            </MessageBar>
-          )}
-          {status && view === 'settings' && <InstallerSettingsPage status={status} />}
-          {app && view === 'app' && <AppView key={app.id} app={app} />}
-        </main>
+        <div className={styles.scroller}>
+          <main className={styles.main}>
+            {!status && <Spinner label="Loading…" />}
+            {status?.error && (
+              <MessageBar intent="error">
+                <MessageBarBody>{status.error}</MessageBarBody>
+              </MessageBar>
+            )}
+            {status && view === 'settings' && <InstallerSettingsPage status={status} />}
+            {app && view === 'app' && <AppView key={app.id} app={app} />}
+          </main>
+        </div>
       </div>
     </FluentProvider>
   );

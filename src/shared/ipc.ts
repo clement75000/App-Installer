@@ -8,7 +8,8 @@ export type Task =
   | { kind: 'checking' }
   | { kind: 'downloading'; receivedBytes: number; totalBytes: number | undefined }
   | { kind: 'installing' }
-  | { kind: 'uninstalling' };
+  | { kind: 'uninstalling' }
+  | { kind: 'moving' };
 
 export type ServerState = 'stopped' | 'starting' | 'running' | 'stopping' | 'failed';
 
@@ -35,6 +36,8 @@ export interface AppStatus {
   /** Whether the app shows a pairing code (has a `pairingCode` reader). */
   pairs: boolean;
   settings: AppSettings;
+  /** Where the app's builds and data are. */
+  folder: { path: string; defaultPath: string; isDefault: boolean };
   installed: InstallState;
   /** Newest build of the selected channel, once the index has been read. */
   latest: AppBuild | undefined;
@@ -45,6 +48,18 @@ export interface AppStatus {
   error: string | undefined;
 }
 
+export interface CommunityStatus {
+  /** The folder in use: the chosen one, else the detected one. */
+  path: string | undefined;
+  /** Chosen by hand rather than detected. */
+  chosen: boolean;
+  /**
+   * Every MSFS 2020 and 2024 install found (Microsoft Store and Steam), newest first. The first
+   * is used unless a folder was chosen.
+   */
+  detected: { path: string; source: string }[];
+}
+
 /** Everything the window shows; the main process pushes a new one on every change. */
 export interface InstallerStatus {
   productName: string;
@@ -52,6 +67,8 @@ export interface InstallerStatus {
   apps: AppStatus[];
   selectedApp: string;
   hasToken: boolean;
+  /** The MSFS Community folder in use, undefined while it is being looked up or when none is found. */
+  community: CommunityStatus | undefined;
   /** For installer-wide actions (token…); app actions report on their app. */
   error: string | undefined;
 }
@@ -72,11 +89,23 @@ export interface InstallerApi {
   start(appId: string): Promise<void>;
   stop(appId: string): Promise<void>;
   updateAppSettings(appId: string, patch: AppSettingsPatch): Promise<void>;
+  /** Asks for a folder, then moves the app (builds and data) there. */
+  chooseInstallFolder(appId: string): Promise<void>;
+  /** Moves the app back to its default folder. */
+  resetInstallFolder(appId: string): Promise<void>;
+  openInstallFolder(appId: string): Promise<void>;
   checkPrerequisites(appId: string): Promise<void>;
   fixPrerequisite(appId: string, kind: PrerequisiteFix): Promise<void>;
   openLogs(appId: string): Promise<void>;
   /** Saves (or with null, removes) the GitHub token, encrypted with the Windows user account. */
   setToken(token: string | null): Promise<void>;
+  /** Asks for the MSFS Community folder and uses it for every app. */
+  chooseCommunityFolder(): Promise<void>;
+  /** Forgets the chosen Community folder and goes back to the detected one. */
+  resetCommunityFolder(): Promise<void>;
+  /** Uses the Community folder of one of the `detected` installs. */
+  useDetectedCommunityFolder(path: string): Promise<void>;
+  openCommunityFolder(): Promise<void>;
   openUrl(url: string): Promise<void>;
 }
 
@@ -91,9 +120,16 @@ export const IPC = {
   start: 'installer:start',
   stop: 'installer:stop',
   updateAppSettings: 'installer:update-app-settings',
+  chooseInstallFolder: 'installer:choose-install-folder',
+  resetInstallFolder: 'installer:reset-install-folder',
+  openInstallFolder: 'installer:open-install-folder',
   checkPrerequisites: 'installer:check-prerequisites',
   fixPrerequisite: 'installer:fix-prerequisite',
   openLogs: 'installer:open-logs',
   setToken: 'installer:set-token',
+  chooseCommunityFolder: 'installer:choose-community-folder',
+  resetCommunityFolder: 'installer:reset-community-folder',
+  useDetectedCommunityFolder: 'installer:use-detected-community-folder',
+  openCommunityFolder: 'installer:open-community-folder',
   openUrl: 'installer:open-url',
 } as const;

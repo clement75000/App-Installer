@@ -22,6 +22,8 @@ export function describeTask(task: Task): string | undefined {
       return 'Installing…';
     case 'uninstalling':
       return 'Uninstalling…';
+    case 'moving':
+      return 'Moving to the new folder…';
   }
 }
 

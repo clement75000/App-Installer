@@ -1,8 +1,10 @@
 import { APPS } from '../catalog/index.ts';
-import { appPaths, type InstallerPaths } from '../core/paths.ts';
+import type { InstallerPaths } from '../core/paths.ts';
 import { appSettingsSchema, settingsSchema, type Settings } from '../core/state.ts';
-import type { AppSettingsPatch, InstallerStatus } from '../shared/ipc.ts';
+import type { BrowserWindow } from 'electron';
+import type { AppSettingsPatch, CommunityStatus, InstallerStatus } from '../shared/ipc.ts';
 import { AppController, type SharedContext } from './app-controller.ts';
+import { detectCommunities, pickCommunityFolder } from './prerequisites.ts';
 import { PRODUCT } from './product.ts';
 import { loadSettings, loadToken, saveSettings, saveToken } from './store.ts';
 
@@ -13,6 +15,7 @@ export class InstallerController {
   private settings: Settings;
   private token: string | undefined;
   private error: string | undefined;
+  private community: CommunityStatus | undefined;
   private readonly apps = new Map<string, AppController>();
   private readonly paths: InstallerPaths;
   private readonly installerVersion: string;
@@ -45,15 +48,25 @@ export class InstallerController {
     const shared: SharedContext = {
       installerVersion,
       settings: () => controller.settings,
+      paths,
+      setInstallFolder: (appId, installFolder) => {
+        const stored = appSettingsSchema.parse({
+          ...controller.settings.apps[appId],
+          installFolder,
+        });
+        return controller.saveSettings({
+          ...controller.settings,
+          apps: { ...controller.settings.apps, [appId]: stored },
+        });
+      },
       token: () => controller.token,
-      setCommunityFolder: (communityFolder) =>
-        controller.saveSettings({ ...controller.settings, communityFolder }),
+      setCommunityFolder: (communityFolder) => controller.setCommunityFolder(communityFolder),
       changed: () => {
         controller.changed();
       },
     };
     for (const app of APPS) {
-      controller.apps.set(app.id, await AppController.create(app, appPaths(paths, app.id), shared));
+      controller.apps.set(app.id, await AppController.create(app, shared));
     }
     return controller;
   }
@@ -78,6 +91,7 @@ export class InstallerController {
       apps,
       selectedApp: selected?.id ?? '',
       hasToken: this.token !== undefined,
+      community: this.community,
       error: this.error,
     };
   }
@@ -110,6 +124,36 @@ export class InstallerController {
       this.error = message(error);
     }
     this.changed();
+  }
+
+  /** Looks up the detected Community folder again and publishes the one in use. */
+  async refreshCommunity(): Promise<void> {
+    const detected = await detectCommunities().catch(() => []);
+    const chosen = this.settings.communityFolder;
+    this.community = { path: chosen ?? detected[0]?.path, chosen: chosen !== undefined, detected };
+    this.changed();
+  }
+
+  async chooseCommunityFolder(window: BrowserWindow | undefined): Promise<void> {
+    const folder = await pickCommunityFolder(window, this.community?.path);
+    if (folder) await this.setCommunityFolder(folder);
+  }
+
+  /** Uses a detected install's folder; refuses any path that is not one of them. */
+  async useDetectedCommunityFolder(path: string): Promise<void> {
+    const detected = this.community?.detected ?? [];
+    const install = detected.find((candidate) => candidate.path === path);
+    if (!install) throw new Error('That folder is not a detected simulator install.');
+    // The newest install is the default: picking it is the same as letting detection decide.
+    await this.setCommunityFolder(install === detected[0] ? undefined : install.path);
+  }
+
+  /** Saves the Community folder (undefined: use the detected one) and checks every app again. */
+  async setCommunityFolder(folder: string | undefined): Promise<void> {
+    // An undefined folder is dropped when the settings are written: detection takes over again.
+    await this.saveSettings({ ...this.settings, communityFolder: folder });
+    await this.refreshCommunity();
+    for (const controller of this.all()) void controller.checkPrerequisites();
   }
 
   async stopAll(): Promise<void> {
