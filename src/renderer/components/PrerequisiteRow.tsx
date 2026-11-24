@@ -8,7 +8,7 @@ const useStyles = makeStyles({
     gridTemplateColumns: '1fr auto',
     gap: tokens.spacingHorizontalM,
     alignItems: 'center',
-    padding: tokens.spacingVerticalS,
+    padding: `${tokens.spacingVerticalS} 0`,
     borderBottom: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`,
   },
   text: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalXXS },
