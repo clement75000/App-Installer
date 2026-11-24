@@ -1,6 +1,7 @@
 {
   "name": "app-installer",
   "private": true,
+  "license": "GPL-3.0-only",
   "description": "Installs, updates and runs apps from a built-in catalog (first: Remote Cockpit)",
   "type": "module",
   "packageManager": "pnpm@12.21.0",
@@ -14,6 +15,8 @@
     "test:coverage": "vitest run --coverage",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "check:fbw": "node scripts/compliance.mjs fbw",
+    "licenses:check": "node scripts/compliance.mjs licenses",
     "build": "node scripts/build.ts",
     "start": "node scripts/build.ts && electron .",
     "dist": "node scripts/build.ts && electron-builder --win --publish never"

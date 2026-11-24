@@ -3,7 +3,8 @@
  * app's `build.packaging` (src/catalog). For `pnpm-node-server`:
  *   server/  the server package + its production node_modules (pnpm deploy, hoisted)
  *   web/     the built web app, when the app has one
- *   node/    portable node.exe, checksum-verified against nodejs.org
+ *   node/    portable node.exe, checksum-verified against nodejs.org, and Node's LICENSE
+ *   LICENSE, THIRD-PARTY-NOTICES.md  the app's licence files, when it has them
  *   manifest.json
  * and writes `build-info.json` next to the zip for the publish step.
  *
@@ -19,6 +20,9 @@ import { ZipFile } from 'yazl';
 import { z } from 'zod';
 import { findApp } from '../src/catalog/index.ts';
 import { channelSchema } from '../src/core/releases.ts';
+
+/** The app's own licence files, copied to the package root when the app has them. */
+const LICENCE_FILES = ['LICENSE', 'THIRD-PARTY-NOTICES.md'];
 
 const { values } = parseArgs({
   options: {
@@ -121,6 +125,14 @@ if (webDist) await cp(webDist, join(staging, 'web'), { recursive: true });
 const nodeVersion = await resolveNodeVersion();
 await mkdir(join(staging, 'node'));
 await writeFile(join(staging, 'node/node.exe'), await fetchNodeExe(nodeVersion));
+// Node is MIT and bundles other components; its LICENSE lists them all and must ship with it.
+await writeFile(
+  join(staging, 'node/LICENSE'),
+  await download(`https://raw.githubusercontent.com/nodejs/node/${nodeVersion}/LICENSE`),
+);
+for (const file of LICENCE_FILES) {
+  if (existsSync(join(source, file))) await cp(join(source, file), join(staging, file));
+}
 
 const builtAt = new Date().toISOString();
 const manifest = { app: appId, version, channel, commit, builtAt, nodeVersion };
