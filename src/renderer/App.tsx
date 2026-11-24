@@ -8,6 +8,7 @@ import {
 } from '@fluentui/react-components';
 import { useMemo, useState } from 'react';
 import { Sidebar, type View } from './components/Sidebar.tsx';
+import { AboutPage } from './pages/AboutPage.tsx';
 import { AppView } from './pages/AppView.tsx';
 import { InstallerSettingsPage } from './pages/InstallerSettingsPage.tsx';
 import { buildTheme, useAppearance } from './theme.ts';
@@ -56,6 +57,9 @@ export function App() {
             onOpenSettings={() => {
               setView('settings');
             }}
+            onOpenAbout={() => {
+              setView('about');
+            }}
           />
         )}
         <div className={styles.scroller}>
@@ -67,6 +71,7 @@ export function App() {
               </MessageBar>
             )}
             {status && view === 'settings' && <InstallerSettingsPage status={status} />}
+            {status && view === 'about' && <AboutPage status={status} />}
             {app && view === 'app' && <AppView key={app.id} app={app} />}
           </main>
         </div>

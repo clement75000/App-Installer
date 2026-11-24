@@ -6,11 +6,11 @@ import {
   tokens,
   createFocusOutlineStyle,
 } from '@fluentui/react-components';
-import { Settings20Regular } from '@fluentui/react-icons';
+import { Info20Regular, Settings20Regular } from '@fluentui/react-icons';
 import type { ReactNode } from 'react';
 import type { AppStatus, InstallerStatus } from '../../shared/ipc.ts';
 
-export type View = 'app' | 'settings';
+export type View = 'app' | 'settings' | 'about';
 
 const useStyles = makeStyles({
   sidebar: {
@@ -148,11 +148,13 @@ export function Sidebar({
   view,
   onSelectApp,
   onOpenSettings,
+  onOpenAbout,
 }: {
   status: InstallerStatus;
   view: View;
   onSelectApp: (appId: string) => void;
   onOpenSettings: () => void;
+  onOpenAbout: () => void;
 }) {
   const styles = useStyles();
   return (
@@ -191,6 +193,10 @@ export function Sidebar({
         <NavItem current={view === 'settings'} onClick={onOpenSettings}>
           <Settings20Regular />
           <span className={styles.label}>Installer settings</span>
+        </NavItem>
+        <NavItem current={view === 'about'} onClick={onOpenAbout}>
+          <Info20Regular />
+          <span className={styles.label}>About</span>
         </NavItem>
         <Text size={200} className={styles.version}>
           Version {status.installerVersion}

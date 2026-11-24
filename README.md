@@ -18,7 +18,7 @@ This repository is private for now.
 3. **Index.** Each app's builds are listed in its `releases.json`, an asset of its index release. The schema in [src/core/releases.ts](src/core/releases.ts) is the contract between the build workflow and the installer.
 4. **Install.** The installer reads `releases.json`, downloads the build, checks its sha256, installs it under `%LOCALAPPDATA%\AppInstaller\apps\<app>\versions\<version>` and runs it.
 
-To add an app, see [docs/adding-an-app.md](docs/adding-an-app.md). Per-app access (licenses, for selling apps) is planned: see [docs/licensing.md](docs/licensing.md).
+To add an app, see [docs/adding-an-app.md](docs/adding-an-app.md).
 
 ## Setup
 

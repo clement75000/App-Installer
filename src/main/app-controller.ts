@@ -238,8 +238,8 @@ export class AppController {
   }
 
   /**
-   * Where this app's builds come from. Every app is `access.kind === 'github-token'` today; a
-   * `license` kind will add its own source here (docs/licensing.md).
+   * Where this app's builds come from: GitHub releases, opened with the installer-wide token
+   * while the repository is private.
    */
   private source(): GithubReleaseSource {
     return new GithubReleaseSource({ ...this.app.releases, token: this.shared.token() });
