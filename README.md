@@ -26,6 +26,10 @@ To add an app, see [docs/adding-an-app.md](docs/adding-an-app.md).
 - [Give the installer access to the builds](docs/installer-token.md): the token each user saves in Installer settings while the builds are private.
 - [Automatic builds on push](docs/auto-build.md), opt-in and off by default.
 
+## Support
+
+App Installer is free, with no paid version. If you'd like to support it, there's a Ko-fi link on the About page.
+
 ## Development
 
 Use Node 24 (see `.nvmrc`) and the pnpm version pinned in `package.json`.
