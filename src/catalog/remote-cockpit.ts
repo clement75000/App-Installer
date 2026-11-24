@@ -64,5 +64,4 @@ export const remoteCockpit: AppDefinition = {
   },
   prerequisites: ['community', 'mobiflight', 'simbridge', 'a32nx', 'coherent', 'firewall'],
   firewallRule: 'Remote Cockpit',
-  access: { kind: 'github-token' },
 };

@@ -18,13 +18,17 @@ This repository is private for now.
 3. **Index.** Each app's builds are listed in its `releases.json`, an asset of its index release. The schema in [src/core/releases.ts](src/core/releases.ts) is the contract between the build workflow and the installer.
 4. **Install.** The installer reads `releases.json`, downloads the build, checks its sha256, installs it under `%LOCALAPPDATA%\AppInstaller\apps\<app>\versions\<version>` and runs it.
 
-To add an app, see [docs/adding-an-app.md](docs/adding-an-app.md). Per-app access (licenses, for selling apps) is planned: see [docs/licensing.md](docs/licensing.md).
+To add an app, see [docs/adding-an-app.md](docs/adding-an-app.md).
 
 ## Setup
 
 - [Set up an app repository token](docs/app-repo-token.md): one Actions secret per app, needed while its repository is private.
 - [Give the installer access to the builds](docs/installer-token.md): the token each user saves in Installer settings while the builds are private.
 - [Automatic builds on push](docs/auto-build.md), opt-in and off by default.
+
+## Support
+
+App Installer is free, with no paid version. If you'd like to support it, there's a Ko-fi link on the About page.
 
 ## Development
 
