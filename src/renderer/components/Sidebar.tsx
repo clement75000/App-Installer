@@ -107,7 +107,6 @@ const useStyles = makeStyles({
     flexDirection: 'column',
     gap: tokens.spacingVerticalS,
   },
-  version: { padding: `0 ${tokens.spacingHorizontalM}`, color: tokens.colorNeutralForeground3 },
 });
 
 type Status = { text: string; tone?: 'running' | 'update' };
@@ -198,9 +197,6 @@ export function Sidebar({
           <Info20Regular />
           <span className={styles.label}>About</span>
         </NavItem>
-        <Text size={200} className={styles.version}>
-          Version {status.installerVersion}
-        </Text>
       </div>
     </nav>
   );
