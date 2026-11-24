@@ -78,9 +78,17 @@ function pnpm(pnpmArgs) {
     execPath && /\.c?js$/.test(execPath)
       ? [process.execPath, [execPath, ...pnpmArgs]]
       : ['pnpm', pnpmArgs];
-  const result = spawnSync(cmd, cmdArgs, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-  if (result.status !== 0) {
-    throw new Error(`pnpm ${pnpmArgs.join(' ')} failed:\n${result.stderr || result.stdout}`);
+  const options = { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 };
+  // On Windows the pnpm on PATH is a .cmd shim, which only runs through a shell.
+  // The arguments are fixed flags, so joining them into one command line is safe.
+  const result =
+    cmd === 'pnpm' && process.platform === 'win32'
+      ? spawnSync(['pnpm', ...cmdArgs].join(' '), { ...options, shell: true })
+      : spawnSync(cmd, cmdArgs, options);
+  if (result.error || result.status !== 0) {
+    throw new Error(
+      `pnpm ${pnpmArgs.join(' ')} failed:\n${result.error?.message ?? (result.stderr || result.stdout)}`,
+    );
   }
   return result.stdout;
 }
