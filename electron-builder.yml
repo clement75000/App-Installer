@@ -5,8 +5,15 @@ directories:
   output: release
 files:
   - dist/**/*
+  - '!dist/THIRD-PARTY-LICENSES.txt'
   - '!dist/**/*.map'
   - package.json
+# Licences next to App Installer.exe (Electron adds LICENSE.electron.txt and LICENSES.chromium.html).
+extraFiles:
+  - LICENSE
+  - THIRD-PARTY-NOTICES.md
+  - from: dist/THIRD-PARTY-LICENSES.txt
+    to: THIRD-PARTY-LICENSES.txt
 # The installer is not code-signed. Smart App Control lets unsigned files through only when
 # Microsoft already knows them, so App Installer.exe must stay byte-for-byte Electron's official
 # electron.exe (only renamed): no icon or version info written into it (signAndEditExecutable)

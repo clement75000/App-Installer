@@ -1,7 +1,9 @@
 /**
- * Builds the installer into dist/: main.cjs and preload.cjs (esbuild), renderer/ (Vite).
+ * Builds the installer into dist/: main.cjs and preload.cjs (esbuild), renderer/ (Vite), and
+ * THIRD-PARTY-LICENSES.txt.
  * `--watch-main` rebuilds main and preload on change, for `pnpm dev`.
  */
+import { execFileSync } from 'node:child_process';
 import { build, context, type BuildOptions } from 'esbuild';
 import { build as viteBuild } from 'vite';
 
@@ -26,4 +28,10 @@ if (watch) {
 } else {
   await viteBuild({ configFile: 'vite.config.ts' });
   for (const options of entries) await build(options);
+  // Licence texts of the bundled packages, shipped next to the exe (electron-builder.yml).
+  execFileSync(
+    process.execPath,
+    ['scripts/compliance.mjs', 'report', 'dist/THIRD-PARTY-LICENSES.txt'],
+    { stdio: 'inherit' },
+  );
 }

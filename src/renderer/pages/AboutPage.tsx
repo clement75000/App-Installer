@@ -40,8 +40,13 @@ export function AboutPage({ status }: { status: InstallerStatus }) {
             Cockpit.
           </Text>
           <Text>
-            It is free, and so are the apps it installs. There is no paid version and nothing to
-            unlock. <Link onClick={open(PROJECT_URL)}>Source code on GitHub</Link>
+            It is free software under the GNU GPL v3.0, and so are the apps it installs. There is no
+            paid version and nothing to unlock.{' '}
+            <Link onClick={open(PROJECT_URL)}>Source code on GitHub</Link>
+          </Text>
+          <Text>
+            The licences of the software it includes are in its folder, next to App Installer.exe.
+            Not affiliated with FlyByWire Simulations, MobiFlight or Microsoft.
           </Text>
           <Text>For simulation use only.</Text>
         </div>

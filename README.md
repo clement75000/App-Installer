@@ -30,6 +30,10 @@ To add an app, see [docs/adding-an-app.md](docs/adding-an-app.md).
 
 App Installer is free, with no paid version. If you'd like to support it, there's a Ko-fi link on the About page.
 
+## License
+
+App Installer is free software under the [GNU GPL v3.0](LICENSE). Third-party components and credits are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md); the rules for contributors are in [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Development
 
 Use Node 24 (see `.nvmrc`) and the pnpm version pinned in `package.json`.
