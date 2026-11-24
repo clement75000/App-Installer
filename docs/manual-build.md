@@ -14,10 +14,10 @@ Leave **Use workflow from** on `main`. The app's own source is checked out separ
 
 ## Inputs
 
-| Input     | Default          | What it does                                                                                                                                       |
-| --------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `app`     | `remote-cockpit` | An app id from [src/catalog](../src/catalog/), or `all` to build every app. An unknown id fails the run.                                            |
-| `channel` | `stable`         | `stable`, `dev`, or `both`. Each channel builds from its branch in the app's `build.branches`.                                                    |
+| Input     | Default          | What it does                                                                                                                                 |
+| --------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app`     | `remote-cockpit` | An app id from [src/catalog](../src/catalog/), or `all` to build every app. An unknown id fails the run.                                     |
+| `channel` | `stable`         | `stable`, `dev`, or `both`. Each channel builds from its branch in the app's `build.branches`.                                               |
 | `force`   | off              | Rebuild even if the branch's current commit is already published. Without it, those builds are skipped and the run shows a notice saying so. |
 
 Each app and channel pair runs as its own job. If one fails, the others still finish.
