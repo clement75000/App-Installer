@@ -1,6 +1,7 @@
+import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { addStartMenuShortcut } from './shortcut.ts';
-import { app, BrowserWindow, ipcMain, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import { z } from 'zod';
 import { installerPaths } from '../core/paths.ts';
 import type { PrerequisiteFix } from '../core/prerequisites.ts';
@@ -86,6 +87,25 @@ function registerIpc(c: InstallerController) {
   forApp(IPC.updateAppSettings, c, (id, patch) =>
     c.updateAppSettings(id, settingsPatchSchema.parse(patch)),
   );
+  forApp(IPC.chooseInstallFolder, c, async (id) => {
+    const controller = c.app(id);
+    const options: Electron.OpenDialogOptions = {
+      title: `Choose where to install ${controller.app.name}`,
+      defaultPath: controller.installFolder,
+      properties: ['openDirectory', 'createDirectory'],
+    };
+    const result = window
+      ? await dialog.showOpenDialog(window, options)
+      : await dialog.showOpenDialog(options);
+    const folder = result.filePaths[0];
+    if (!result.canceled && folder) await controller.moveTo(folder);
+  });
+  forApp(IPC.resetInstallFolder, c, (id) => c.app(id).moveTo(undefined));
+  forApp(IPC.openInstallFolder, c, async (id) => {
+    const folder = c.app(id).installFolder;
+    await mkdir(folder, { recursive: true });
+    await shell.openPath(folder);
+  });
   forApp(IPC.checkPrerequisites, c, (id) => c.app(id).checkPrerequisites());
   forApp(IPC.fixPrerequisite, c, (id, kind) =>
     c.app(id).fixPrerequisite(prerequisiteFixSchema.parse(kind), window),
@@ -96,6 +116,15 @@ function registerIpc(c: InstallerController) {
   ipcMain.handle(IPC.setToken, (_event, token: unknown) =>
     c.setToken(z.string().nullable().parse(token)),
   );
+  ipcMain.handle(IPC.chooseCommunityFolder, () => c.chooseCommunityFolder(window));
+  ipcMain.handle(IPC.resetCommunityFolder, () => c.setCommunityFolder(undefined));
+  ipcMain.handle(IPC.useDetectedCommunityFolder, (_event, path: unknown) =>
+    c.useDetectedCommunityFolder(z.string().parse(path)),
+  );
+  ipcMain.handle(IPC.openCommunityFolder, async () => {
+    const folder = c.getStatus().community?.path;
+    if (folder) await shell.openPath(folder);
+  });
   ipcMain.handle(IPC.openUrl, async (_event, url: unknown) => {
     const parsed = new URL(z.string().parse(url));
     if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
@@ -115,6 +144,7 @@ if (!app.requestSingleInstanceLock()) {
   void app.whenReady().then(async () => {
     controller = await InstallerController.create(paths, app.getVersion(), publish);
     registerIpc(controller);
+    void controller.refreshCommunity();
     createWindow();
     addStartMenuShortcut();
     for (const appController of controller.all()) {

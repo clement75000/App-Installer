@@ -11,15 +11,32 @@ import {
   Text,
   tokens,
 } from '@fluentui/react-components';
+import {
+  ArrowDownload20Regular,
+  ArrowSync20Regular,
+  ArrowUndo20Regular,
+} from '@fluentui/react-icons';
 import type { AppStatus } from '../../shared/ipc.ts';
 import { describeBuild, describeTask, taskProgress } from '../format.ts';
+import { surface } from '../motion.ts';
 import { UninstallButton } from './UninstallButton.tsx';
 
 /** A determinate bar when the progress is known, an indeterminate one otherwise. */
 const progressValue = (value: number | undefined) => (value === undefined ? {} : { value });
 
 const useStyles = makeStyles({
-  rows: { display: 'grid', gridTemplateColumns: 'max-content 1fr', gap: tokens.spacingVerticalS },
+  card: { ...surface },
+  rows: {
+    display: 'grid',
+    gridTemplateColumns: 'max-content 1fr',
+    columnGap: tokens.spacingHorizontalXL,
+    rowGap: tokens.spacingVerticalXS,
+    padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalM}`,
+    borderRadius: tokens.borderRadiusLarge,
+    backgroundColor: tokens.colorNeutralBackground2,
+  },
+  key: { color: tokens.colorNeutralForeground3 },
+  task: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalXS },
   actions: { display: 'flex', gap: tokens.spacingHorizontalM, flexWrap: 'wrap' },
 });
 
@@ -31,8 +48,14 @@ export function VersionCard({ app }: { app: AppStatus }) {
   const taskText = describeTask(task);
 
   return (
-    <Card>
-      <CardHeader header={<Text weight="semibold">Version</Text>} />
+    <Card className={styles.card}>
+      <CardHeader
+        header={
+          <Text size={400} weight="semibold">
+            Version
+          </Text>
+        }
+      />
       <RadioGroup
         layout="horizontal"
         aria-label="Channel"
@@ -61,14 +84,14 @@ export function VersionCard({ app }: { app: AppStatus }) {
       )}
 
       <div className={styles.rows}>
-        <Text>Installed</Text>
+        <Text className={styles.key}>Installed</Text>
         <Text>{installed.current ? describeBuild(installed.current) : 'Not installed'}</Text>
-        <Text>Available</Text>
+        <Text className={styles.key}>Available</Text>
         <Text>{latest ? describeBuild(latest) : 'Unknown, check for updates'}</Text>
       </div>
 
       {taskText && (
-        <div aria-live="polite">
+        <div aria-live="polite" className={styles.task}>
           <Text>{taskText}</Text>
           <ProgressBar {...progressValue(taskProgress(task))} />
         </div>
@@ -77,16 +100,25 @@ export function VersionCard({ app }: { app: AppStatus }) {
       <div className={styles.actions}>
         <Button
           appearance="primary"
+          icon={<ArrowDownload20Regular />}
           disabled={busy || !latest || upToDate || app.installerTooOld}
           onClick={() => void window.installer.install(id)}
         >
           {upToDate ? 'Up to date' : installed.current ? 'Update' : 'Install'}
         </Button>
-        <Button disabled={busy} onClick={() => void window.installer.checkForUpdates(id)}>
+        <Button
+          icon={<ArrowSync20Regular />}
+          disabled={busy}
+          onClick={() => void window.installer.checkForUpdates(id)}
+        >
           Check for updates
         </Button>
         {installed.previous && (
-          <Button disabled={busy} onClick={() => void window.installer.rollback(id)}>
+          <Button
+            icon={<ArrowUndo20Regular />}
+            disabled={busy}
+            onClick={() => void window.installer.rollback(id)}
+          >
             Go back to {installed.previous.version}
           </Button>
         )}

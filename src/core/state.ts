@@ -7,6 +7,8 @@ export const appSettingsSchema = z.object({
   port: z.number().int().min(1024).max(65_535).optional(),
   /** Reachable from other devices on the local network, or from this PC only. */
   lanAccess: z.boolean().default(true),
+  /** Folder chosen for the app's builds and data; the default under the installer's folder when unset. */
+  installFolder: z.string().min(1).optional(),
 });
 export type StoredAppSettings = z.infer<typeof appSettingsSchema>;
 

@@ -23,6 +23,7 @@ const facts: PrerequisiteFacts = {
   mobiflightLatest: '1.0.1',
   simbridgeInstalled: '0.6.0',
   simbridgeRunning: true,
+  coherentDebugger: true,
   a32nx: '0.12.0',
   lanAccess: true,
   port: 4380,
@@ -92,6 +93,13 @@ describe('evaluatePrerequisites', () => {
     );
     const otherPort = evaluatePrerequisites({ ...facts, firewallPort: 5000 });
     expect(byId(otherPort, 'firewall')?.detail).toMatch(/allows port 5000/);
+  });
+
+  it('reports the Coherent GT debugger only when asked', () => {
+    expect(byId(evaluatePrerequisites(facts), 'coherent')).toBeUndefined();
+    expect(byId(evaluatePrerequisites(facts, ['coherent']), 'coherent')?.state).toBe('ok');
+    const down = evaluatePrerequisites({ ...facts, coherentDebugger: false }, ['coherent']);
+    expect(byId(down, 'coherent')).toMatchObject({ state: 'info' });
   });
 });
 

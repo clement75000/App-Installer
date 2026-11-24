@@ -8,10 +8,13 @@ import {
   Text,
   tokens,
 } from '@fluentui/react-components';
+import { DocumentText20Regular, Play20Filled, Stop20Filled } from '@fluentui/react-icons';
 import type { AppStatus, ServerState } from '../../shared/ipc.ts';
+import { surface } from '../motion.ts';
 import { QrCode } from './QrCode.tsx';
 
 const useStyles = makeStyles({
+  card: { ...surface },
   body: {
     display: 'flex',
     gap: tokens.spacingHorizontalXXL,
@@ -19,7 +22,11 @@ const useStyles = makeStyles({
     alignItems: 'center',
   },
   details: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalS },
-  code: { fontFamily: tokens.fontFamilyMonospace, fontSize: tokens.fontSizeHero700 },
+  code: {
+    fontFamily: tokens.fontFamilyMonospace,
+    fontSize: tokens.fontSizeBase600,
+    letterSpacing: '0.12em',
+  },
   actions: { display: 'flex', gap: tokens.spacingHorizontalM },
 });
 
@@ -39,9 +46,13 @@ export function ServerCard({ app }: { app: AppStatus }) {
   const url = server.urls[0];
 
   return (
-    <Card>
+    <Card className={styles.card}>
       <CardHeader
-        header={<Text weight="semibold">Run</Text>}
+        header={
+          <Text size={400} weight="semibold">
+            Run
+          </Text>
+        }
         action={<Badge color={label.color}>{label.text}</Badge>}
       />
       {server.error && <Text role="alert">{server.error}</Text>}
@@ -70,17 +81,24 @@ export function ServerCard({ app }: { app: AppStatus }) {
 
       <div className={styles.actions}>
         {active ? (
-          <Button onClick={() => void window.installer.stop(id)}>Stop</Button>
+          <Button icon={<Stop20Filled />} onClick={() => void window.installer.stop(id)}>
+            Stop
+          </Button>
         ) : (
           <Button
             appearance="primary"
+            icon={<Play20Filled />}
             disabled={!installed.current || task.kind !== 'idle' || server.state === 'stopping'}
             onClick={() => void window.installer.start(id)}
           >
             Start
           </Button>
         )}
-        <Button appearance="subtle" onClick={() => void window.installer.openLogs(id)}>
+        <Button
+          appearance="subtle"
+          icon={<DocumentText20Regular />}
+          onClick={() => void window.installer.openLogs(id)}
+        >
           Open logs
         </Button>
       </div>

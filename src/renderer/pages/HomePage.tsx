@@ -4,7 +4,12 @@ import { ServerCard } from '../components/ServerCard.tsx';
 import { VersionCard } from '../components/VersionCard.tsx';
 
 const useStyles = makeStyles({
-  page: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalL },
+  page: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 380px), 1fr))',
+    gap: tokens.spacingHorizontalM,
+    alignItems: 'start',
+  },
 });
 
 export function HomePage({ app }: { app: AppStatus }) {

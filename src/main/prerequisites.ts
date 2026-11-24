@@ -16,6 +16,7 @@ import {
   packageVersion,
   parseFirewallPort,
   SIMBRIDGE_EXE,
+  COHERENT_DEBUGGER_URL,
   type Prerequisite,
   type PrerequisiteFix,
 } from '../core/prerequisites.ts';
@@ -30,15 +31,48 @@ export async function resolveCommunity(
   settings: Settings,
 ): Promise<{ path: string; source: string } | undefined> {
   if (settings.communityFolder) return { path: settings.communityFolder, source: 'chosen' };
+  return (await detectCommunities())[0];
+}
+
+/** The Community folder of every MSFS 2024 and 2020 install found, newest first. */
+export async function detectCommunities(): Promise<{ path: string; source: string }[]> {
   const installs = await findSimInstalls(process.env);
-  const found = installs.find((install) => existsSync(install.community));
-  return found ? { path: found.community, source: found.name } : undefined;
+  return installs
+    .filter((install) => existsSync(install.community))
+    .map((install) => ({ path: install.community, source: install.name }));
+}
+
+/** Asks for the Community folder; undefined when cancelled. */
+export async function pickCommunityFolder(
+  window: BrowserWindow | undefined,
+  current: string | undefined,
+): Promise<string | undefined> {
+  const options: Electron.OpenDialogOptions = {
+    title: 'Choose the MSFS Community folder',
+    properties: ['openDirectory'],
+    ...(current ? { defaultPath: current } : {}),
+  };
+  const result = window
+    ? await dialog.showOpenDialog(window, options)
+    : await dialog.showOpenDialog(options);
+  const folder = result.filePaths[0];
+  return result.canceled ? undefined : folder;
 }
 
 async function simbridgeRunning(): Promise<boolean> {
   try {
     await fetch(SIMBRIDGE_URL, { signal: AbortSignal.timeout(1500) });
     return true; // any answer means something is listening on SimBridge's port
+  } catch {
+    return false;
+  }
+}
+
+/** Any answer on port 19999 means the sim's Coherent GT debugger is up. */
+async function coherentDebuggerUp(): Promise<boolean> {
+  try {
+    await fetch(COHERENT_DEBUGGER_URL, { signal: AbortSignal.timeout(1500) });
+    return true;
   } catch {
     return false;
   }
@@ -91,11 +125,12 @@ export async function checkPrerequisites(
   const community = await resolveCommunity(settings);
   const inCommunity = (pkg: string) =>
     community ? packageVersion(community.path, pkg) : Promise.resolve(undefined);
-  const [mobiflight, simbridgeInstalled, a32nx, running, port, latest] = await Promise.all([
+  const [mobiflight, simbridgeInstalled, a32nx, running, coherent, port, latest] = await Promise.all([
     inCommunity(PACKAGES.mobiflight),
     inCommunity(PACKAGES.simbridge),
     inCommunity(PACKAGES.a32nx),
     wants('simbridge') ? simbridgeRunning() : false,
+    wants('coherent') ? coherentDebuggerUp() : false,
     wants('firewall') ? firewallPort(app.firewallRule) : undefined,
     wants('mobiflight')
       ? latestMobiflight().then(
@@ -111,6 +146,7 @@ export async function checkPrerequisites(
       mobiflightLatest: latest,
       simbridgeInstalled,
       simbridgeRunning: running,
+      coherentDebugger: coherent,
       a32nx,
       lanAccess: appSettings.lanAccess,
       port: appSettings.port,
@@ -130,15 +166,8 @@ export async function fixPrerequisite(
 ): Promise<{ communityFolder: string } | undefined> {
   switch (kind) {
     case 'choose-community': {
-      const options = {
-        title: 'Choose the MSFS Community folder',
-        properties: ['openDirectory' as const],
-      };
-      const result = window
-        ? await dialog.showOpenDialog(window, options)
-        : await dialog.showOpenDialog(options);
-      const folder = result.filePaths[0];
-      return result.canceled || !folder ? undefined : { communityFolder: folder };
+      const folder = await pickCommunityFolder(window, settings.communityFolder);
+      return folder ? { communityFolder: folder } : undefined;
     }
     case 'install-mobiflight': {
       const community = await resolveCommunity(settings);

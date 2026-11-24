@@ -36,4 +36,12 @@ describe('paths', () => {
       log: join('L', 'logs', 'a.log'),
     });
   });
+
+  it('uses a chosen install folder for builds and data, not for the log', () => {
+    expect(appPaths(installerPaths('L'), 'a', 'D')).toEqual({
+      root: 'D',
+      data: join('D', 'data'),
+      log: join('L', 'logs', 'a.log'),
+    });
+  });
 });

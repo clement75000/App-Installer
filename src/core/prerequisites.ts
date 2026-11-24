@@ -8,6 +8,8 @@ export const PACKAGES = {
   simbridge: 'flybywire-externaltools-simbridge',
 } as const;
 export const SIMBRIDGE_EXE = 'fbw-simbridge.exe';
+/** The sim's Coherent GT debugger, served while MSFS 2020 or 2024 is running. */
+export const COHERENT_DEBUGGER_URL = 'http://127.0.0.1:19999/';
 
 export interface SimInstall {
   /** e.g. "MSFS 2020 (Steam)" */
@@ -74,7 +76,13 @@ export async function packageVersion(
   }
 }
 
-export type PrerequisiteId = 'community' | 'mobiflight' | 'simbridge' | 'a32nx' | 'firewall';
+export type PrerequisiteId =
+  | 'community'
+  | 'mobiflight'
+  | 'simbridge'
+  | 'a32nx'
+  | 'coherent'
+  | 'firewall';
 export type PrerequisiteState = 'ok' | 'missing' | 'warning' | 'info';
 export type PrerequisiteFix =
   | 'choose-community'
@@ -98,6 +106,8 @@ export interface PrerequisiteFacts {
   mobiflightLatest: string | undefined;
   simbridgeInstalled: string | undefined;
   simbridgeRunning: boolean;
+  /** Whether the Coherent GT debugger answered on port 19999. */
+  coherentDebugger: boolean;
   a32nx: string | undefined;
   lanAccess: boolean;
   port: number;
@@ -140,7 +150,7 @@ function allPrerequisites(facts: PrerequisiteFacts): Prerequisite[] {
           fix: { kind: 'choose-community', label: 'Choose folder' },
         },
   );
-  if (!community) return [...items, firewallItem(facts)];
+  if (!community) return [...items, coherentItem(facts), firewallItem(facts)];
 
   const installMobiflight = { kind: 'install-mobiflight', label: 'Install' } as const;
   if (!facts.mobiflight) {
@@ -199,7 +209,20 @@ function allPrerequisites(facts: PrerequisiteFacts): Prerequisite[] {
         },
   );
 
-  return [...items, firewallItem(facts)];
+  return [...items, coherentItem(facts), firewallItem(facts)];
+}
+
+function coherentItem(facts: PrerequisiteFacts): Prerequisite {
+  const title = 'Coherent GT debugger';
+  return facts.coherentDebugger
+    ? { id: 'coherent', title, state: 'ok', detail: 'Reachable on port 19999.' }
+    : {
+        id: 'coherent',
+        title,
+        state: 'info',
+        detail:
+          'Not reachable on port 19999. It only answers while the sim is running; start MSFS and check again.',
+      };
 }
 
 function firewallItem(facts: PrerequisiteFacts): Prerequisite {
