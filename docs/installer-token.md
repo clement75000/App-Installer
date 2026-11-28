@@ -6,7 +6,7 @@ The builds are published in **App-Installer**, not in the apps' own repositories
 
 One token is used for every app in the installer. If an app publishes its builds in another repository, add that repository to the same token.
 
-Once the builds are public, the installer needs no token.
+Once the builds are public, the installer needs no token. It asks GitHub whether the repository is public each time it checks for updates or downloads a build. When it is, the installer ignores any saved token and hides the **GitHub access** settings. If GitHub can't be reached, the installer keeps the last answer, and the settings stay visible until the first answer arrives.
 
 ## 1. Create the token
 

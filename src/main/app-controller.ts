@@ -1,7 +1,7 @@
 import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import type { BrowserWindow } from 'electron';
-import type { AppDefinition } from '../core/app-definition.ts';
+import type { AppDefinition, ReleaseLocation } from '../core/app-definition.ts';
 import { GithubReleaseSource } from '../core/github-source.ts';
 import { buildDir, installBuild, readInstallState, rollback, uninstall } from '../core/install.ts';
 import { resolveLaunch, serverUrls } from '../core/launch.ts';
@@ -28,7 +28,8 @@ export interface SharedContext {
   paths: InstallerPaths;
   /** Saves the app's chosen folder; undefined goes back to the default. */
   setInstallFolder(appId: string, folder: string | undefined): Promise<void>;
-  token(): string | undefined;
+  /** The token to read `location` with; undefined when it is public or no token is saved. */
+  releaseToken(location: ReleaseLocation): Promise<string | undefined>;
   setCommunityFolder(folder: string): Promise<void>;
   changed(): void;
 }
@@ -74,6 +75,7 @@ export class AppController {
       name: app.name,
       description: app.description,
       pairs: app.launch.pairingCode !== undefined,
+      sourceUrl: `https://github.com/${app.build.repo}`,
       settings: resolveAppSettings(shared.settings(), app.id, app.launch.defaultPort),
       folder: folderStatus(shared.paths, app.id, paths.root),
       installed: await readInstallState(paths.root),
@@ -105,7 +107,7 @@ export class AppController {
   async checkForUpdates(): Promise<void> {
     await this.runTask(async () => {
       this.update({ task: { kind: 'checking' } });
-      const result = await this.source().fetchIndex();
+      const result = await (await this.source()).fetchIndex();
       if (!result.ok) throw new Error(`The build list is invalid: ${result.error}`);
       this.index = result.index;
       this.refreshLatest();
@@ -118,7 +120,9 @@ export class AppController {
       if (!build) throw new Error('No build to install. Check for updates first.');
       if (this.status.installerTooOld)
         throw new Error('This installer is too old: update it first.');
-      const zip = await this.source().downloadBuild(build, (receivedBytes, totalBytes) => {
+      const zip = await (
+        await this.source()
+      ).downloadBuild(build, (receivedBytes, totalBytes) => {
         this.update({ task: { kind: 'downloading', receivedBytes, totalBytes } });
       });
       this.update({ task: { kind: 'installing' } });
@@ -241,8 +245,9 @@ export class AppController {
    * Where this app's builds come from: GitHub releases, opened with the installer-wide token
    * while the repository is private.
    */
-  private source(): GithubReleaseSource {
-    return new GithubReleaseSource({ ...this.app.releases, token: this.shared.token() });
+  private async source(): Promise<GithubReleaseSource> {
+    const token = await this.shared.releaseToken(this.app.releases);
+    return new GithubReleaseSource({ ...this.app.releases, token });
   }
 
   /** Stops the server around `work` and starts it again if it was running. */
