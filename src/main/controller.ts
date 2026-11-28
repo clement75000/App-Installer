@@ -1,4 +1,6 @@
 import { APPS } from '../catalog/index.ts';
+import type { ReleaseLocation } from '../core/app-definition.ts';
+import { detectVisibility, type RepoVisibility } from '../core/github-source.ts';
 import type { InstallerPaths } from '../core/paths.ts';
 import { appSettingsSchema, settingsSchema, type Settings } from '../core/state.ts';
 import type { BrowserWindow } from 'electron';
@@ -14,6 +16,8 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
 export class InstallerController {
   private settings: Settings;
   private token: string | undefined;
+  /** Last answer GitHub gave for each releases repository (`owner/repo`); missing: not known yet. */
+  private readonly visibility = new Map<string, RepoVisibility>();
   private error: string | undefined;
   private community: CommunityStatus | undefined;
   private readonly apps = new Map<string, AppController>();
@@ -59,7 +63,7 @@ export class InstallerController {
           apps: { ...controller.settings.apps, [appId]: stored },
         });
       },
-      token: () => controller.token,
+      releaseToken: (location) => controller.releaseToken(location),
       setCommunityFolder: (communityFolder) => controller.setCommunityFolder(communityFolder),
       changed: () => {
         controller.changed();
@@ -91,6 +95,8 @@ export class InstallerController {
       apps,
       selectedApp: selected?.id ?? '',
       hasToken: this.token !== undefined,
+      tokenNeeded: this.tokenNeeded(),
+      releaseRepos: this.releaseRepos(),
       community: this.community,
       error: this.error,
     };
@@ -124,6 +130,36 @@ export class InstallerController {
       this.error = message(error);
     }
     this.changed();
+  }
+
+  /**
+   * Checks again whether the repository is public, then picks the token: none for a public
+   * repository, so an expired token can't break downloads anyone could make. When GitHub can't
+   * say, the last answer stands, and with none the saved token is used.
+   */
+  private async releaseToken(location: ReleaseLocation): Promise<string | undefined> {
+    const key = `${location.owner}/${location.repo}`;
+    const detected = await detectVisibility(location);
+    if (detected && detected !== this.visibility.get(key)) {
+      this.visibility.set(key, detected);
+      this.changed();
+    }
+    return this.visibility.get(key) === 'public' ? undefined : this.token;
+  }
+
+  /** A token may be needed unless every app's releases repository is known to be public. */
+  private tokenNeeded(): boolean {
+    return APPS.some(
+      ({ releases }) => this.visibility.get(`${releases.owner}/${releases.repo}`) !== 'public',
+    );
+  }
+
+  private releaseRepos(): InstallerStatus['releaseRepos'] {
+    const keys = new Set(APPS.map(({ releases }) => `${releases.owner}/${releases.repo}`));
+    return [...keys].map((key) => ({
+      url: `https://github.com/${key}`,
+      visibility: this.visibility.get(key),
+    }));
   }
 
   /** Looks up the detected Community folder again and publishes the one in use. */

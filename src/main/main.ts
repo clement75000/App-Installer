@@ -1,7 +1,7 @@
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { addStartMenuShortcut } from './shortcut.ts';
-import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, screen, shell } from 'electron';
 import { z } from 'zod';
 import { installerPaths } from '../core/paths.ts';
 import type { PrerequisiteFix } from '../core/prerequisites.ts';
@@ -36,9 +36,12 @@ function publish(status: InstallerStatus) {
 }
 
 function createWindow() {
+  // Tall enough for the tallest page (Installer settings with GitHub access) not to scroll, but
+  // never taller than the screen.
+  const workArea = screen.getPrimaryDisplay().workAreaSize;
   window = new BrowserWindow({
-    width: 1040,
-    height: 720,
+    width: Math.min(1040, workArea.width),
+    height: Math.min(860, workArea.height),
     minWidth: 720,
     minHeight: 560,
     title: PRODUCT.name,

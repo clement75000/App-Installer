@@ -27,7 +27,8 @@ const useStyles = makeStyles({
     fontSize: tokens.fontSizeBase600,
     letterSpacing: '0.12em',
   },
-  actions: { display: 'flex', gap: tokens.spacingHorizontalM },
+  title: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalS },
+  actions: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalM },
 });
 
 const LABELS: Record<ServerState, { text: string; color: 'success' | 'informative' | 'danger' }> = {
@@ -49,11 +50,38 @@ export function ServerCard({ app }: { app: AppStatus }) {
     <Card className={styles.card}>
       <CardHeader
         header={
-          <Text size={400} weight="semibold">
-            Run
-          </Text>
+          <span className={styles.title}>
+            <Text size={400} weight="semibold">
+              Run
+            </Text>
+            <Badge color={label.color}>{label.text}</Badge>
+          </span>
         }
-        action={<Badge color={label.color}>{label.text}</Badge>}
+        action={
+          <div className={styles.actions}>
+            {active ? (
+              <Button icon={<Stop20Filled />} onClick={() => void window.installer.stop(id)}>
+                Stop
+              </Button>
+            ) : (
+              <Button
+                appearance="primary"
+                icon={<Play20Filled />}
+                disabled={!installed.current || task.kind !== 'idle' || server.state === 'stopping'}
+                onClick={() => void window.installer.start(id)}
+              >
+                Start
+              </Button>
+            )}
+            <Button
+              appearance="subtle"
+              icon={<DocumentText20Regular />}
+              onClick={() => void window.installer.openLogs(id)}
+            >
+              Open logs
+            </Button>
+          </div>
+        }
       />
       {server.error && <Text role="alert">{server.error}</Text>}
 
@@ -78,30 +106,6 @@ export function ServerCard({ app }: { app: AppStatus }) {
           </div>
         </div>
       )}
-
-      <div className={styles.actions}>
-        {active ? (
-          <Button icon={<Stop20Filled />} onClick={() => void window.installer.stop(id)}>
-            Stop
-          </Button>
-        ) : (
-          <Button
-            appearance="primary"
-            icon={<Play20Filled />}
-            disabled={!installed.current || task.kind !== 'idle' || server.state === 'stopping'}
-            onClick={() => void window.installer.start(id)}
-          >
-            Start
-          </Button>
-        )}
-        <Button
-          appearance="subtle"
-          icon={<DocumentText20Regular />}
-          onClick={() => void window.installer.openLogs(id)}
-        >
-          Open logs
-        </Button>
-      </div>
     </Card>
   );
 }

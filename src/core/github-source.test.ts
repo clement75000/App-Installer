@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { GithubReleaseSource, ReleaseSourceError } from './github-source.ts';
+import { detectVisibility, GithubReleaseSource, ReleaseSourceError } from './github-source.ts';
 import type { AppBuild } from './releases.ts';
 
 const index = { schemaVersion: 1, minInstallerVersion: '0.1.0', channels: { stable: [], dev: [] } };
@@ -110,5 +110,36 @@ describe('GithubReleaseSource with a token', () => {
   it('reports other HTTP errors', async () => {
     const { src } = source('ok', () => reply('', 502));
     await expect(src.fetchIndex()).rejects.toThrow('HTTP 502');
+  });
+});
+
+describe('detectVisibility', () => {
+  const detect = (answer: () => Response) =>
+    detectVisibility(
+      { owner: 'o', repo: 'r' },
+      vi.fn(() => Promise.resolve(answer())),
+    );
+
+  it('asks the repository endpoint without a token', async () => {
+    const fetchMock = vi.fn<typeof fetch>(() => Promise.resolve(reply('{}')));
+    await detectVisibility({ owner: 'o', repo: 'r' }, fetchMock);
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+    expect(url).toBe('https://api.github.com/repos/o/r');
+    expect(init?.headers).not.toHaveProperty('Authorization');
+  });
+
+  it('is public when GitHub answers', async () => {
+    expect(await detect(() => reply('{}'))).toBe('public');
+  });
+
+  it('is private when GitHub hides the repository', async () => {
+    expect(await detect(() => reply('', 404))).toBe('private');
+  });
+
+  it('is unknown on a rate limit or a network failure', async () => {
+    expect(await detect(() => reply('', 403))).toBeUndefined();
+    expect(
+      await detectVisibility({ owner: 'o', repo: 'r' }, () => Promise.reject(new Error('offline'))),
+    ).toBeUndefined();
   });
 });
