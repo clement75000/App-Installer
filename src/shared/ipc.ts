@@ -1,5 +1,6 @@
 import type { Prerequisite, PrerequisiteFix } from '../core/prerequisites.ts';
 import type { AppBuild } from '../core/releases.ts';
+import type { RepoVisibility } from '../core/github-source.ts';
 import type { AppSettings, InstallState } from '../core/state.ts';
 
 /** What the installer is doing with an app's builds right now. */
@@ -35,6 +36,8 @@ export interface AppStatus {
   description: string;
   /** Whether the app shows a pairing code (has a `pairingCode` reader). */
   pairs: boolean;
+  /** GitHub URL of the app's source repository. */
+  sourceUrl: string;
   settings: AppSettings;
   /** Where the app's builds and data are. */
   folder: { path: string; defaultPath: string; isDefault: boolean };
@@ -67,6 +70,13 @@ export interface InstallerStatus {
   apps: AppStatus[];
   selectedApp: string;
   hasToken: boolean;
+  /**
+   * Whether the GitHub access settings are shown: false once every releases repository is known
+   * to be public, and the token is then not used.
+   */
+  tokenNeeded: boolean;
+  /** Where the builds are published, one entry per repository; visibility undefined until known. */
+  releaseRepos: { url: string; visibility: RepoVisibility | undefined }[];
   /** The MSFS Community folder in use, undefined while it is being looked up or when none is found. */
   community: CommunityStatus | undefined;
   /** For installer-wide actions (token…); app actions report on their app. */

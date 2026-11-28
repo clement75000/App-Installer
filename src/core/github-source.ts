@@ -18,6 +18,32 @@ const releaseSchema = z.object({
 
 export class ReleaseSourceError extends Error {}
 
+export type RepoVisibility = 'public' | 'private';
+
+/**
+ * Asks GitHub, without a token, whether a repository is public. A private repository answers
+ * 404 to anonymous requests. Undefined when GitHub can't say (offline, rate limit, outage).
+ */
+export async function detectVisibility(
+  location: Pick<ReleaseLocation, 'owner' | 'repo'>,
+  fetchFn: typeof fetch = globalThis.fetch,
+): Promise<RepoVisibility | undefined> {
+  try {
+    const response = await fetchFn(
+      `https://api.github.com/repos/${location.owner}/${location.repo}`,
+      {
+        headers: { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
+        signal: AbortSignal.timeout(10_000),
+      },
+    );
+    if (response.ok) return 'public';
+    if (response.status === 404) return 'private';
+    return undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Reads `releases.json` and build zips from GitHub releases. Without a token it uses the
  * public download URLs; with one it goes through the API, which also works on private repos.

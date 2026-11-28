@@ -1,11 +1,26 @@
-import { Card, CardHeader, Field, SpinButton, Switch, Text } from '@fluentui/react-components';
+import {
+  Card,
+  CardHeader,
+  Field,
+  Input,
+  makeStyles,
+  SpinButton,
+  Switch,
+  Text,
+  tokens,
+} from '@fluentui/react-components';
 import type { AppStatus } from '../../shared/ipc.ts';
 import { InstallFolderCard } from '../components/InstallFolderCard.tsx';
 import { useSurfaceStyles } from '../motion.ts';
 
-/** One app's install location and network settings. */
+const useStyles = makeStyles({
+  url: { fontFamily: tokens.fontFamilyMonospace },
+});
+
+/** One app's install location, network settings and source repository. */
 export function AppSettingsPage({ app }: { app: AppStatus }) {
   const surfaceStyles = useSurfaceStyles();
+  const styles = useStyles();
   const { id, settings } = app;
   const serverBusy = app.server.state !== 'stopped' && app.server.state !== 'failed';
 
@@ -39,6 +54,18 @@ export function AppSettingsPage({ app }: { app: AppStatus }) {
             }}
           />
         </Field>
+      </Card>
+      <Card className={surfaceStyles.card}>
+        <CardHeader
+          header={<Text weight="semibold">Source code</Text>}
+          description={`The GitHub repository ${app.name} is built from.`}
+        />
+        <Input
+          className={styles.url}
+          readOnly
+          value={app.sourceUrl}
+          aria-label={`${app.name} repository`}
+        />
       </Card>
     </>
   );
