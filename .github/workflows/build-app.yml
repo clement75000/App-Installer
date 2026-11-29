@@ -4,6 +4,9 @@
 # Runs only when started by hand, or by an app repository's opt-in trigger: repository_dispatch
 # `app-pushed` with client_payload.branch (and client_payload.app, default remote-cockpit).
 # There is no schedule.
+#
+# Runner: CI_RUNNER (see ci.yml). Unset → GitHub-hosted runners: ubuntu-latest for plan and
+# publish, windows-latest for build. When set, every job runs there, so it must be a Windows runner.
 name: Build app
 
 on:
@@ -31,9 +34,16 @@ permissions:
 env:
   KEEP_BUILDS: 5
 
+# PowerShell 7 on every runner (preinstalled on GitHub's, installed machine-wide on the self-hosted
+# one). A failing native command doesn't stop a pwsh script by itself: multi-command scripts turn
+# that on with $PSNativeCommandUseErrorActionPreference, like bash -e.
+defaults:
+  run:
+    shell: pwsh
+
 jobs:
   plan:
-    runs-on: ubuntu-latest
+    runs-on: ${{ startsWith(vars.CI_RUNNER, '[') && fromJSON(vars.CI_RUNNER) || vars.CI_RUNNER || 'ubuntu-latest' }}
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
     steps:
@@ -52,22 +62,19 @@ jobs:
           PAYLOAD_APP: ${{ github.event.client_payload.app || 'remote-cockpit' }}
           PAYLOAD_BRANCH: ${{ github.event.client_payload.branch }}
         run: |
-          if [ "$EVENT" = repository_dispatch ]; then
-            node scripts/ci-plan.ts --app "$PAYLOAD_APP" --branch "$PAYLOAD_BRANCH" >> "$GITHUB_OUTPUT"
-          else
-            node scripts/ci-plan.ts --app "$INPUT_APP" --channel "$INPUT_CHANNEL" >> "$GITHUB_OUTPUT"
-          fi
+          if ($env:EVENT -eq 'repository_dispatch') {
+            node scripts/ci-plan.ts --app $env:PAYLOAD_APP --branch $env:PAYLOAD_BRANCH >> $env:GITHUB_OUTPUT
+          } else {
+            node scripts/ci-plan.ts --app $env:INPUT_APP --channel $env:INPUT_CHANNEL >> $env:GITHUB_OUTPUT
+          }
 
   build:
     needs: plan
-    runs-on: windows-latest
+    runs-on: ${{ startsWith(vars.CI_RUNNER, '[') && fromJSON(vars.CI_RUNNER) || vars.CI_RUNNER || 'windows-latest' }}
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     name: build (${{ matrix.app }}, ${{ matrix.channel }})
-    defaults:
-      run:
-        shell: bash
     steps:
       - uses: actions/checkout@v4
 
@@ -86,16 +93,27 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets[matrix.publishTokenSecret] || github.token }}
           FORCE: ${{ inputs.force }}
+          APP: ${{ matrix.app }}
+          CHANNEL: ${{ matrix.channel }}
+          TAG_PREFIX: ${{ matrix.tagPrefix }}
+          RELEASES_REPO: ${{ matrix.releasesRepo }}
         run: |
-          sha=$(git -C source rev-parse --short=7 HEAD)
-          count=$(git -C source rev-list --count HEAD)
-          version="${{ matrix.channel }}-$count-$sha"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          tag="${{ matrix.tagPrefix }}$version"
-          if [ "$FORCE" != true ] && gh release view "$tag" -R "${{ matrix.releasesRepo }}" > /dev/null 2>&1; then
-            echo "::notice::${{ matrix.app }} $version is already published, skipping (use force to rebuild)"
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-          fi
+          $PSNativeCommandUseErrorActionPreference = $true
+          $sha = git -C source rev-parse --short=7 HEAD
+          $count = git -C source rev-list --count HEAD
+          $version = "$env:CHANNEL-$count-$sha"
+          "version=$version" >> $env:GITHUB_OUTPUT
+          $tag = "$env:TAG_PREFIX$version"
+          if ($env:FORCE -ne 'true') {
+            # Not published yet is the usual answer: a failure here is not an error.
+            $PSNativeCommandUseErrorActionPreference = $false
+            gh release view $tag -R $env:RELEASES_REPO *> $null
+            if ($LASTEXITCODE -eq 0) {
+              Write-Output "::notice::$env:APP $version is already published, skipping (use force to rebuild)"
+              "skip=true" >> $env:GITHUB_OUTPUT
+            }
+          }
+          exit 0
 
       - uses: pnpm/action-setup@v4
         if: steps.version.outputs.skip != 'true'
@@ -108,6 +126,7 @@ jobs:
         if: steps.version.outputs.skip != 'true'
         working-directory: source
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
           pnpm install --frozen-lockfile
           pnpm build
 
@@ -115,11 +134,13 @@ jobs:
         if: steps.version.outputs.skip != 'true'
         env:
           MATRIX: ${{ toJSON(matrix) }}
+          APP: ${{ matrix.app }}
+          CHANNEL: ${{ matrix.channel }}
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
           pnpm install --frozen-lockfile
-          node scripts/package-app.ts --app ${{ matrix.app }} --source source \
-            --channel ${{ matrix.channel }} --out out
-          echo "$MATRIX" > out/plan.json
+          node scripts/package-app.ts --app $env:APP --source source --channel $env:CHANNEL --out out
+          Set-Content out/plan.json $env:MATRIX
 
       - uses: actions/upload-artifact@v4
         if: steps.version.outputs.skip != 'true'
@@ -134,7 +155,7 @@ jobs:
   publish:
     needs: build
     if: ${{ !cancelled() }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ startsWith(vars.CI_RUNNER, '[') && fromJSON(vars.CI_RUNNER) || vars.CI_RUNNER || 'ubuntu-latest' }}
     # One index update at a time across runs.
     concurrency:
       group: publish-index
@@ -161,54 +182,65 @@ jobs:
           # Secrets are masked in the log.
           SECRETS: ${{ toJSON(secrets) }}
         run: |
-          shopt -s nullglob
-          infos=(builds/*/build-info.json)
-          if [ ${#infos[@]} -eq 0 ]; then echo "Nothing new to publish."; exit 0; fi
+          $PSNativeCommandUseErrorActionPreference = $true
+          # Runs a gh command whose failure is expected (nothing to delete, no index yet); true if it worked.
+          function Test-Gh {
+            $PSNativeCommandUseErrorActionPreference = $false
+            gh @args *> $null
+            $LASTEXITCODE -eq 0
+          }
 
-          for info in "${infos[@]}"; do
-            dir=$(dirname "$info")
-            plan="$dir/plan.json"
-            app=$(jq -r .app "$plan")
-            repo=$(jq -r .releasesRepo "$plan")
-            prefix=$(jq -r .tagPrefix "$plan")
-            index_tag=$(jq -r .indexTag "$plan")
-            source_repo=$(jq -r .repo "$plan")
-            secret=$(jq -r .publishTokenSecret "$plan")
-            if [ -n "$secret" ]; then
-              GH_TOKEN=$(jq -r --arg name "$secret" '.[$name] // empty' <<< "$SECRETS")
-              [ -n "$GH_TOKEN" ] || { echo "::error::secret $secret for $app is not set"; exit 1; }
-            else
-              GH_TOKEN=$WORKFLOW_TOKEN
-            fi
-            export GH_TOKEN
-            version=$(jq -r .version "$info")
-            channel=$(jq -r .channel "$info")
-            commit=$(jq -r .commit "$info")
-            file=$(jq -r .fileName "$info")
-            tag="$prefix$version"
-            flags=(--latest=false)
-            [ "$channel" = dev ] && flags+=(--prerelease)
+          $infos = @(Get-ChildItem builds/*/build-info.json -ErrorAction SilentlyContinue)
+          if ($infos.Count -eq 0) { Write-Output 'Nothing new to publish.'; exit 0 }
+          $secrets = $env:SECRETS | ConvertFrom-Json -AsHashtable
 
-            gh release delete "$tag" -R "$repo" --yes --cleanup-tag > /dev/null 2>&1 || true
-            gh release create "$tag" "$dir/$file" -R "$repo" "${flags[@]}" \
-              --title "$app $version" --notes "Channel **$channel**, built from $source_repo@$commit."
+          foreach ($infoFile in $infos) {
+            $dir = $infoFile.DirectoryName
+            $plan = Get-Content (Join-Path $dir plan.json) -Raw | ConvertFrom-Json
+            $info = Get-Content $infoFile.FullName -Raw | ConvertFrom-Json
+            $app = $plan.app
+            $repo = $plan.releasesRepo
+            $prefix = $plan.tagPrefix
+            $indexTag = $plan.indexTag
+            if ($plan.publishTokenSecret) {
+              $env:GH_TOKEN = $secrets[$plan.publishTokenSecret]
+              if (-not $env:GH_TOKEN) {
+                Write-Output "::error::secret $($plan.publishTokenSecret) for $app is not set"
+                exit 1
+              }
+            } else {
+              $env:GH_TOKEN = $env:WORKFLOW_TOKEN
+            }
+            $version = $info.version
+            $channel = $info.channel
+            $file = $info.fileName
+            $tag = "$prefix$version"
+            $flags = @('--latest=false')
+            if ($channel -eq 'dev') { $flags += '--prerelease' }
 
-            gh release view "$index_tag" -R "$repo" > /dev/null 2>&1 || gh release create "$index_tag" \
-              -R "$repo" --title "$app release index" --latest=false \
-              --notes "releases.json: the $app builds the installer offers."
-            rm -f releases.json
-            gh release download "$index_tag" -R "$repo" --pattern releases.json --dir . --clobber || true
+            $null = Test-Gh release delete $tag -R $repo --yes --cleanup-tag
+            gh release create $tag (Join-Path $dir $file) -R $repo @flags `
+              --title "$app $version" --notes "Channel **$channel**, built from $($plan.repo)@$($info.commit)."
 
-            url="https://github.com/$repo/releases/download/$tag/$file"
-            dropped=$(node scripts/update-index.ts --index releases.json --build "$info" \
-              --url "$url" --keep "$KEEP_BUILDS" --tag-prefix "$prefix")
-            for old in $dropped; do gh release delete "$old" -R "$repo" --yes --cleanup-tag || true; done
-            gh release upload "$index_tag" releases.json -R "$repo" --clobber
+            if (-not (Test-Gh release view $indexTag -R $repo)) {
+              gh release create $indexTag -R $repo --title "$app release index" --latest=false `
+                --notes "releases.json: the $app builds the installer offers."
+            }
+            Remove-Item releases.json -ErrorAction SilentlyContinue
+            $null = Test-Gh release download $indexTag -R $repo --pattern releases.json --dir . --clobber
 
-            {
-              echo "### $app ($channel): $version"
-              echo '```json'
-              cat releases.json
-              echo '```'
-            } >> "$GITHUB_STEP_SUMMARY"
-          done
+            $url = "https://github.com/$repo/releases/download/$tag/$file"
+            $dropped = @(node scripts/update-index.ts --index releases.json --build $infoFile.FullName `
+              --url $url --keep $env:KEEP_BUILDS --tag-prefix $prefix)
+            foreach ($old in $dropped) {
+              if ($old) { $null = Test-Gh release delete $old -R $repo --yes --cleanup-tag }
+            }
+            gh release upload $indexTag releases.json -R $repo --clobber
+
+            @(
+              "### $app ($channel): $version"
+              '```json'
+              (Get-Content releases.json -Raw).TrimEnd()
+              '```'
+            ) | Add-Content $env:GITHUB_STEP_SUMMARY
+          }
