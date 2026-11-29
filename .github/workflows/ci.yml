@@ -1,3 +1,7 @@
+# Runner: the repository variable CI_RUNNER (Settings → Secrets and variables → Actions → Variables)
+#   - unset                              → GitHub-hosted ubuntu-latest
+#   - ["self-hosted","Windows","X64"]    → the self-hosted Windows runner (a JSON label list)
+# The same variable picks the runner of every workflow in this repository.
 name: CI
 
 on:
@@ -9,9 +13,15 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# The same shell on every runner: PowerShell 7 (preinstalled on GitHub's, installed machine-wide on
+# the self-hosted Windows one).
+defaults:
+  run:
+    shell: pwsh
+
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ${{ startsWith(vars.CI_RUNNER, '[') && fromJSON(vars.CI_RUNNER) || vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

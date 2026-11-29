@@ -1,6 +1,7 @@
 # Builds the installer: a zip holding the unmodified Electron exe (see electron-builder.yml).
 # - Run by hand: the exes are kept as a workflow artifact for testing.
 # - Push a tag `installer-vX.Y.Z` (matching package.json "version"): also published as a release.
+# Runner: CI_RUNNER (see ci.yml); unset → GitHub-hosted windows-latest. It must be a Windows runner.
 name: Build installer
 
 on:
@@ -13,10 +14,10 @@ permissions:
 
 jobs:
   build:
-    runs-on: windows-latest
+    runs-on: ${{ startsWith(vars.CI_RUNNER, '[') && fromJSON(vars.CI_RUNNER) || vars.CI_RUNNER || 'windows-latest' }}
     defaults:
       run:
-        shell: bash
+        shell: pwsh
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -30,9 +31,9 @@ jobs:
       - name: Check the tag matches package.json
         if: startsWith(github.ref, 'refs/tags/')
         run: |
-          version=$(node -p "require('./package.json').version")
-          [ "${GITHUB_REF_NAME}" = "installer-v$version" ] || {
-            echo "::error::tag ${GITHUB_REF_NAME} does not match package.json version $version"
+          $version = node -p "require('./package.json').version"
+          if ($env:GITHUB_REF_NAME -ne "installer-v$version") {
+            Write-Output "::error::tag $env:GITHUB_REF_NAME does not match package.json version $version"
             exit 1
           }
 
@@ -40,11 +41,13 @@ jobs:
 
       - name: Check that the exe is Electron's own, unmodified
         run: |
-          node node_modules/electron/install.js   # the official binary, checksum-verified
-          official=$(sha256sum node_modules/electron/dist/electron.exe | cut -d' ' -f1)
-          ours=$(sha256sum "release/win-unpacked/App Installer.exe" | cut -d' ' -f1)
-          [ "$official" = "$ours" ] || {
-            echo "::error::App Installer.exe differs from electron.exe; Smart App Control would block it"
+          # The official binary, checksum-verified.
+          node node_modules/electron/install.js
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $official = (Get-FileHash node_modules/electron/dist/electron.exe -Algorithm SHA256).Hash
+          $ours = (Get-FileHash 'release/win-unpacked/App Installer.exe' -Algorithm SHA256).Hash
+          if ($official -ne $ours) {
+            Write-Output "::error::App Installer.exe differs from electron.exe; Smart App Control would block it"
             exit 1
           }
 
@@ -59,6 +62,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" release/app-installer-*.zip \
-            --title "App Installer ${GITHUB_REF_NAME#installer-v}" \
-            --notes "Unzip anywhere (for example %LOCALAPPDATA%\\Programs\\App Installer) and run App Installer.exe. It adds itself to the Start menu on first launch." --latest
+          $zips = @(Get-ChildItem release/app-installer-*.zip | ForEach-Object FullName)
+          $version = $env:GITHUB_REF_NAME -replace '^installer-v', ''
+          gh release create $env:GITHUB_REF_NAME @zips --title "App Installer $version" --latest `
+            --notes 'Unzip anywhere (for example %LOCALAPPDATA%\Programs\App Installer) and run App Installer.exe. It adds itself to the Start menu on first launch.'
