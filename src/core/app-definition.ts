@@ -62,12 +62,6 @@ export interface BuildSource {
   repo: string;
   /** Branch built for each channel. */
   branches: Record<Channel, string>;
-  /**
-   * Actions secret holding this app's token to read `repo` (Contents: Read-only), only for a
-   * private repository: each private app has its own token. Unset for a public repository, which
-   * the workflow reads with its own token.
-   */
-  sourceTokenSecret?: string;
   packaging: PnpmNodeServerPackaging;
 }
 

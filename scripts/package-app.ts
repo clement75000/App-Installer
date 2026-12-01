@@ -19,6 +19,7 @@ import { parseArgs } from 'node:util';
 import { ZipFile } from 'yazl';
 import { z } from 'zod';
 import { findApp } from '../src/catalog/index.ts';
+import { cmdSafeArgs } from '../src/core/cmd-args.ts';
 import { channelSchema } from '../src/core/releases.ts';
 
 /** The app's own licence files, copied to the package root when the app has them. */
@@ -43,9 +44,12 @@ const staging = join(out, 'staging');
 const isWindows = process.platform === 'win32';
 
 function run(command: string, args: string[], cwd: string): string {
-  // pnpm is a .cmd shim on Windows, which only cmd.exe can run.
+  // pnpm is a .cmd shim on Windows, which only cmd.exe can run: its arguments must not hold
+  // anything cmd.exe would read as syntax.
   const [file, fileArgs] =
-    isWindows && command === 'pnpm' ? ['cmd.exe', ['/d', '/c', command, ...args]] : [command, args];
+    isWindows && command === 'pnpm'
+      ? ['cmd.exe', ['/d', '/c', command, ...cmdSafeArgs(args)]]
+      : [command, args];
   return execFileSync(file, fileArgs, { cwd, encoding: 'utf8' }).trim();
 }
 

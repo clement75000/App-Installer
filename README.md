@@ -20,7 +20,6 @@ To add an app, see [docs/adding-an-app.md](docs/adding-an-app.md).
 
 ## Setup
 
-- [Set up an app repository token](docs/app-repo-token.md): one Actions secret per app, needed only for an app whose repository is private.
 - [Give the installer access to the builds](docs/installer-token.md): only needed if an app's builds are published in a private repository.
 - [Build an app by hand](docs/manual-build.md): the inputs of **Build app** and what a run publishes.
 - [Automatic builds on push](docs/auto-build.md), opt-in and off by default.
