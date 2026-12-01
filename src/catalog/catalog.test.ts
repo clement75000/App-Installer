@@ -32,7 +32,7 @@ describe('catalog', () => {
   });
 
   it('gives every app its own CI secrets', () => {
-    const secrets = APPS.map((app) => app.build.sourceTokenSecret);
+    const secrets = APPS.flatMap((app) => app.build.sourceTokenSecret ?? []);
     expect(new Set(secrets).size).toBe(secrets.length);
     for (const secret of secrets) expect(secret).toMatch(/^[A-Z][A-Z0-9_]*$/);
   });
