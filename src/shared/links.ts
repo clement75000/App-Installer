@@ -9,3 +9,13 @@ export const KOFI_URL = `https://ko-fi.com/${KOFI_USERNAME}`;
 
 /** Source code of the installer. */
 export const PROJECT_URL = 'https://github.com/clement75000/App-Installer';
+
+/**
+ * The link normalised, if it is one the main process may hand to the default browser: http or
+ * https only, never file:, ms-settings: or another protocol handler. Undefined otherwise.
+ */
+export function webUrl(url: string): string | undefined {
+  if (!URL.canParse(url)) return undefined;
+  const parsed = new URL(url);
+  return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.href : undefined;
+}

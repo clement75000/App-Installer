@@ -7,6 +7,7 @@ import { installerPaths } from '../core/paths.ts';
 import type { PrerequisiteFix } from '../core/prerequisites.ts';
 import { channelSchema } from '../core/releases.ts';
 import { IPC, type InstallerStatus } from '../shared/ipc.ts';
+import { webUrl } from '../shared/links.ts';
 import { InstallerController } from './controller.ts';
 import { PRODUCT } from './product.ts';
 
@@ -52,9 +53,10 @@ function createWindow() {
       sandbox: true,
     },
   });
-  // Links open in the default browser, never inside the installer.
+  // Web links open in the default browser, never inside the installer; other protocols are dropped.
   window.webContents.setWindowOpenHandler(({ url }) => {
-    void shell.openExternal(url);
+    const link = webUrl(url);
+    if (link) void shell.openExternal(link);
     return { action: 'deny' };
   });
   const devServer = process.env.ELECTRON_RENDERER_URL;
@@ -129,10 +131,8 @@ function registerIpc(c: InstallerController) {
     if (folder) await shell.openPath(folder);
   });
   ipcMain.handle(IPC.openUrl, async (_event, url: unknown) => {
-    const parsed = new URL(z.string().parse(url));
-    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-      await shell.openExternal(parsed.href);
-    }
+    const link = webUrl(z.string().parse(url));
+    if (link) await shell.openExternal(link);
   });
 }
 
