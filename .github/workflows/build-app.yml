@@ -86,9 +86,9 @@ jobs:
         with:
           repository: ${{ matrix.repo }}
           ref: ${{ matrix.ref }}
-          # A private app's own read token, named in its catalog entry (docs/app-repo-token.md).
-          # A public app sets none: the workflow token reads it.
-          token: ${{ secrets[matrix.sourceTokenSecret] || github.token }}
+          # Catalog apps are public: the workflow's own token reads them. A private app would need
+          # its token named here as secrets.NAME, never secrets[expression], which hands every
+          # secret to this job, where the app's own build scripts run.
           path: source
           fetch-depth: 0
           # The app's build scripts and dependencies run in this job: don't leave the token in .git/config.

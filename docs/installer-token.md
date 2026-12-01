@@ -2,7 +2,7 @@
 
 While the builds are private, the installer needs a GitHub token to download them. Each person who uses the installer creates their own token and saves it in the installer. It is stored encrypted for their Windows account, in `%LOCALAPPDATA%\AppInstaller\github-token.bin`.
 
-The builds are published in **App-Installer**, not in the apps' own repositories, so the token must have access to that repository. An app's source-repository token (see [app-repo-token.md](app-repo-token.md)) only has access to that app's repository, so it will not work here.
+The builds are published in **App-Installer**, not in the apps' own repositories, so the token must have access to that repository.
 
 One token is used for every app in the installer. If an app publishes its builds in another repository, add that repository to the same token.
 

@@ -5,7 +5,7 @@
  *   node scripts/ci-plan.ts --app <id> --branch <branch>      (repository_dispatch)
  *
  * Prints `matrix=<json>` for $GITHUB_OUTPUT. Each entry: app, channel, repo, ref, tagPrefix,
- * indexTag, releasesRepo, and the names (never the values) of the app's secrets.
+ * indexTag and releasesRepo.
  */
 import { parseArgs } from 'node:util';
 import { APPS, findApp } from '../src/catalog/index.ts';
@@ -47,7 +47,6 @@ const include = pick().flatMap((app) =>
     tagPrefix: app.releases.tagPrefix,
     indexTag: app.releases.indexTag,
     releasesRepo: `${app.releases.owner}/${app.releases.repo}`,
-    sourceTokenSecret: app.build.sourceTokenSecret ?? '',
   })),
 );
 console.log(`matrix=${JSON.stringify({ include })}`);
