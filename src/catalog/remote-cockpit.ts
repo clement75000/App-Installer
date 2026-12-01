@@ -26,7 +26,6 @@ export const remoteCockpit: AppDefinition = {
   build: {
     repo: 'clement75000/Remote-Cockpit',
     branches: { stable: 'main', dev: 'dev' },
-    sourceTokenSecret: 'APP_REPO_TOKEN',
     packaging: {
       kind: 'pnpm-node-server',
       serverPackage: '@remote-cockpit/api',

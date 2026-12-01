@@ -1,10 +1,8 @@
 # Set up an app repository token
 
-The build workflow (`build-app.yml`) checks out each app's source repository. While a repository is private, the workflow needs a read-only token for it. **Each app has its own token and its own Actions secret**, named by `build.sourceTokenSecret` in its catalog entry ([src/catalog](../src/catalog/)).
+The build workflow (`build-app.yml`) checks out each app's source repository. A public repository needs nothing: the workflow reads it with its own token. A private one needs a read-only token. **Each app has its own token and its own Actions secret**, named by `build.sourceTokenSecret` in its catalog entry ([src/catalog](../src/catalog/)).
 
-For Remote Cockpit, the secret is `APP_REPO_TOKEN` and the token reads [Remote-Cockpit](https://github.com/clement75000/Remote-Cockpit). The steps below use it as the example; for another app, use its repository and its secret name.
-
-Once Remote-Cockpit is public, the token is no longer needed. You can then delete both the token and the secret.
+Remote Cockpit is public, so it has no token and its catalog entry sets no `sourceTokenSecret`. The steps below are for a private app; they use `MY_APP_REPO_TOKEN` and `my-app` as the example. Once that app's repository is public, remove its `sourceTokenSecret` and delete both the token and the secret.
 
 ## 1. Create the token
 
@@ -16,7 +14,7 @@ Once Remote-Cockpit is public, the token is no longer needed. You can then delet
    | Token name                        | `App-Installer build`                                 |
    | Expiration                        | 90 days, or a custom date (see [Renewing](#renewing)) |
    | Resource owner                    | `clement75000`                                        |
-   | Repository access                 | **Only select repositories** → **Remote-Cockpit**     |
+   | Repository access                 | **Only select repositories** → **my-app**             |
    | Repository permissions → Contents | **Read-only**                                         |
 
    GitHub adds **Metadata: Read-only** on its own. Leave every other permission on **No access**.
@@ -29,13 +27,13 @@ Use either option.
 
 **In the browser:** open <https://github.com/clement75000/App-Installer/settings/secrets/actions>, click **New repository secret**, then set:
 
-- Name: `APP_REPO_TOKEN`
+- Name: `MY_APP_REPO_TOKEN`
 - Secret: the token
 
 **With the GitHub CLI:**
 
 ```sh
-gh secret set APP_REPO_TOKEN -R clement75000/App-Installer
+gh secret set MY_APP_REPO_TOKEN -R clement75000/App-Installer
 ```
 
 The command asks for the value. Paste the token and press Enter.

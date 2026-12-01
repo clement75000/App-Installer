@@ -47,7 +47,7 @@ const include = pick().flatMap((app) =>
     tagPrefix: app.releases.tagPrefix,
     indexTag: app.releases.indexTag,
     releasesRepo: `${app.releases.owner}/${app.releases.repo}`,
-    sourceTokenSecret: app.build.sourceTokenSecret,
+    sourceTokenSecret: app.build.sourceTokenSecret ?? '',
   })),
 );
 console.log(`matrix=${JSON.stringify({ include })}`);
