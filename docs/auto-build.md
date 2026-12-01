@@ -18,7 +18,7 @@ Go to <https://github.com/settings/personal-access-tokens/new> and fill in:
 
 Leave every other permission on **No access**. Click **Generate token** and copy it.
 
-This is a different token from `APP_REPO_TOKEN` (see [app-repo-token.md](app-repo-token.md)), and it lives in the **other** repository.
+This is a different token from an app's source-repository token (see [app-repo-token.md](app-repo-token.md)), and it lives in the **other** repository.
 
 ### 2. Configure Remote-Cockpit
 
