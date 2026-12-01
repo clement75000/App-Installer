@@ -12,7 +12,7 @@ For each app, the installer lets you:
 ## How it works
 
 1. **Catalog.** [`src/catalog/`](src/catalog/) describes each app ([`AppDefinition`](src/core/app-definition.ts)): its source repository and branches, how CI packages it, where its builds are published, how to launch it and which prerequisites apply. The installer and CI both read it.
-2. **Build.** [`build-app.yml`](.github/workflows/build-app.yml) checks out an app's repository at the channel's branch, builds it, and packages it into a zip with a portable Node ([`scripts/package-app.ts`](scripts/package-app.ts)). It runs only when started by hand (pick an app, or `all`, and a channel), or when an app repository's opt-in trigger fires. Each build becomes a release `<tagPrefix><channel>-<commit count>-<sha>`; the newest 5 per channel are kept.
+2. **Build.** [`build-app.yml`](.github/workflows/build-app.yml) checks out an app's repository at the channel's branch, builds it, and packages it into a zip with a portable Node ([`scripts/package-app.ts`](scripts/package-app.ts)). It runs only when started by hand (pick an app, or `all`, and a channel), or when an app repository's opt-in trigger fires. Each build becomes a release `<tagPrefix><channel>-<commit count>-<sha>`; only the newest per channel is kept.
 3. **Index.** Each app's builds are listed in its `releases.json`, an asset of its index release. The schema in [src/core/releases.ts](src/core/releases.ts) is the contract between the build workflow and the installer.
 4. **Install.** The installer reads `releases.json`, downloads the build, checks its sha256, installs it under `%LOCALAPPDATA%\AppInstaller\apps\<app>\versions\<version>` and runs it.
 
