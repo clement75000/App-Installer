@@ -24,6 +24,6 @@ Each app and channel pair runs as its own job. If one fails, the others still fi
 
 ## What you get
 
-Each build becomes a release tagged `<tagPrefix><channel>-<commit count>-<sha>`, for example `app-stable-412-a1b2c3d` for Remote-Cockpit. The release is listed in the app's `releases.json`. Only the newest 5 builds per channel are kept.
+Each build becomes a release tagged `<tagPrefix><channel>-<commit count>-<sha>`, for example `app-stable-412-a1b2c3d` for Remote-Cockpit. The release is listed in the app's `releases.json`. Only the newest build per channel is kept: each new build replaces the previous one.
 
 If an app's repository is private, the run needs that app's read token first: see [app-repo-token.md](app-repo-token.md).
