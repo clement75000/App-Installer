@@ -24,13 +24,27 @@ To add an app, see [docs/adding-an-app.md](docs/adding-an-app.md).
 - [Build an app by hand](docs/manual-build.md): the inputs of **Build app** and what a run publishes.
 - [Automatic builds on push](docs/auto-build.md), opt-in and off by default.
 
+## Contributing
+
+Issues and pull requests are welcome. Before you open a pull request:
+
+- Branch from `dev` and set the PR's base to **`dev`**, not `main` (GitHub suggests `main`). `main` only receives releases from `dev`.
+- Write commit messages as [Conventional Commits](https://www.conventionalcommits.org) with a scope, for example `fix(catalog): …`.
+- Make sure `pnpm lint`, `pnpm typecheck` and `pnpm test` pass (see [Development](#development)). CI runs them, and a PR can't be merged until they pass.
+- Update the docs if behaviour changes.
+- Give any new dependency a GPL-3.0-compatible licence (`pnpm licenses:check`). Never bundle FlyByWire software, logos or liveries.
+
+The licence rules for contributions are in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+**Found a security problem?** Don't open an issue: report it privately as described in [SECURITY.md](SECURITY.md).
+
 ## Support
 
 App Installer is free, with no paid version. If you'd like to support it, there's a Ko-fi link on the About page.
 
 ## License
 
-App Installer is free software under the [GNU GPL v3.0](LICENSE). Third-party components and credits are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md); the rules for contributors are in [CONTRIBUTING.md](CONTRIBUTING.md).
+App Installer is free software under the [GNU GPL v3.0](LICENSE). Third-party components and credits are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 ## Development
 

@@ -9,7 +9,7 @@
 ## Checklist
 
 - [ ] The base branch is `dev`, not `main`.
-- [ ] The commit messages follow Conventional Commits with a scope, e.g. `fix(maps): …`.
+- [ ] The commit messages follow Conventional Commits with a scope, e.g. `fix(catalog): …`.
 - [ ] `pnpm lint`, `pnpm typecheck` and `pnpm test` pass.
 - [ ] Docs are updated if behaviour changed.
 - [ ] Any new dependency has a GPL-3.0-compatible licence (`pnpm licenses:check`).
