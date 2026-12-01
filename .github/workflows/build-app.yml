@@ -207,8 +207,20 @@ jobs:
             throw "gh $($args -join ' ') failed 3 times"
           }
 
-          $infos = @(Get-ChildItem builds/*/build-info.json -ErrorAction SilentlyContinue)
-          if ($infos.Count -eq 0) { Write-Output 'Nothing new to publish.'; exit 0 }
+          # Each build's build-info.json sits next to its plan.json and zip. download-artifact puts one
+          # matching artifact straight into builds/ and several into builds/<artifact>/: search both.
+          $infos = @(Get-ChildItem builds -Recurse -Filter build-info.json -ErrorAction SilentlyContinue)
+          if ($infos.Count -eq 0) {
+            # Skipped builds (already published) upload nothing. Files without a build-info.json
+            # mean the layout changed again: fail instead of reporting nothing to publish.
+            $files = @(Get-ChildItem builds -Recurse -File -ErrorAction SilentlyContinue)
+            if ($files.Count -gt 0) {
+              Write-Output "::error::downloaded $($files.Count) build files but no build-info.json: $(($files | ForEach-Object { Resolve-Path -Relative $_.FullName }) -join ', ')"
+              exit 1
+            }
+            Write-Output 'Nothing new to publish.'
+            exit 0
+          }
 
           foreach ($infoFile in $infos) {
             $dir = $infoFile.DirectoryName
