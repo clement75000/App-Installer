@@ -22,7 +22,7 @@
     "dist": "node scripts/build.ts && electron-builder --win --publish never"
   },
   "devDependencies": {
-    "@eslint/js": "9.39.5",
+    "@eslint/js": "10.0.1",
     "@fluentui/react-components": "9.75.3",
     "@fluentui/react-icons": "2.0.347",
     "@types/node": "24.19.2",
@@ -36,7 +36,7 @@
     "electron": "45.5.0",
     "electron-builder": "26.18.0",
     "esbuild": "0.28.2",
-    "eslint": "9.39.5",
+    "eslint": "10.16.0",
     "eslint-plugin-react-hooks": "7.1.1",
     "globals": "17.14.0",
     "prettier": "3.10.1",

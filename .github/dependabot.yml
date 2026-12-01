@@ -25,3 +25,8 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # @types/node follows the Node the code runs on: .nvmrc and Electron's bundled Node (24).
+      # Bump its major by hand together with them, never ahead of them.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
