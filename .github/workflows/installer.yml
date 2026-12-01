@@ -1,8 +1,6 @@
 # Builds the installer: a zip holding the unmodified Electron exe (see electron-builder.yml).
 # - Run by hand: the exes are kept as a workflow artifact for testing.
-# - Push a tag `installer-vX.Y.Z` (matching package.json "version"): also published as a release.
-# Runner: CI_RUNNER (see ci.yml); unset → GitHub-hosted windows-latest. It must be a Windows runner.
-name: Build installer
+# - Push a tag `installer-vX.Y.Z` (matching package.json "version"): also published as a release.name: Build installer
 
 on:
   workflow_dispatch:
@@ -14,18 +12,16 @@ permissions:
 
 jobs:
   build:
-    runs-on: ${{ startsWith(vars.CI_RUNNER, '[') && fromJSON(vars.CI_RUNNER) || vars.CI_RUNNER || 'windows-latest' }}
+    runs-on: windows-latest
     defaults:
       run:
         shell: pwsh
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          # Per runner and per job: runners on one host share a home folder, so the default
-          # ~/setup-pnpm is wiped by one job while another is using it (EBUSY).
-          dest: ${{ runner.temp }}/setup-pnpm
-      - uses: actions/setup-node@v4
+          persist-credentials: false
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -55,7 +51,7 @@ jobs:
             exit 1
           }
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: installer
           path: release/*.zip

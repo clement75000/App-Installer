@@ -25,11 +25,14 @@ describe('catalog', () => {
     }
   });
 
+  it('publishes every app in this repository, where the build workflow can write', () => {
+    for (const app of APPS) {
+      expect(`${app.releases.owner}/${app.releases.repo}`).toBe('clement75000/App-Installer');
+    }
+  });
+
   it('gives every app its own CI secrets', () => {
-    const secrets = APPS.flatMap((app) => [
-      app.build.sourceTokenSecret,
-      ...(app.build.publishTokenSecret ? [app.build.publishTokenSecret] : []),
-    ]);
+    const secrets = APPS.map((app) => app.build.sourceTokenSecret);
     expect(new Set(secrets).size).toBe(secrets.length);
     for (const secret of secrets) expect(secret).toMatch(/^[A-Z][A-Z0-9_]*$/);
   });

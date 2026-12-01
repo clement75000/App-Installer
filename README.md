@@ -9,8 +9,6 @@ For each app, the installer lets you:
 - start and stop the app, and show its address, a QR code and the pairing code for a tablet
 - uninstall it: its builds, its firewall rule and, if you choose, its data (paired devices, caches)
 
-This repository is private for now.
-
 ## How it works
 
 1. **Catalog.** [`src/catalog/`](src/catalog/) describes each app ([`AppDefinition`](src/core/app-definition.ts)): its source repository and branches, how CI packages it, where its builds are published, how to launch it and which prerequisites apply. The installer and CI both read it.
@@ -22,8 +20,8 @@ To add an app, see [docs/adding-an-app.md](docs/adding-an-app.md).
 
 ## Setup
 
-- [Set up an app repository token](docs/app-repo-token.md): one Actions secret per app, needed while its repository is private.
-- [Give the installer access to the builds](docs/installer-token.md): the token each user saves in Installer settings while the builds are private.
+- [Set up an app repository token](docs/app-repo-token.md): one Actions secret per app, needed only for an app whose repository is private.
+- [Give the installer access to the builds](docs/installer-token.md): only needed if an app's builds are published in a private repository.
 - [Build an app by hand](docs/manual-build.md): the inputs of **Build app** and what a run publishes.
 - [Automatic builds on push](docs/auto-build.md), opt-in and off by default.
 

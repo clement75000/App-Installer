@@ -5,8 +5,7 @@
 # `app-pushed` with client_payload.branch (and client_payload.app, default remote-cockpit).
 # There is no schedule.
 #
-# Runner: CI_RUNNER (see ci.yml). Unset → GitHub-hosted runners: ubuntu-latest for plan and
-# publish, windows-latest for build. When set, every job runs there, so it must be a Windows runner.
+# GitHub-hosted runners only: ubuntu-latest for plan and publish, windows-latest for build.
 name: Build app
 
 on:
@@ -34,8 +33,7 @@ permissions:
 env:
   KEEP_BUILDS: 5
 
-# PowerShell 7 on every runner (preinstalled on GitHub's, installed machine-wide on the self-hosted
-# one). A failing native command doesn't stop a pwsh script by itself: multi-command scripts turn
+# PowerShell 7, preinstalled on GitHub's runners. A failing native command doesn't stop a pwsh script by itself: multi-command scripts turn
 # that on with $PSNativeCommandUseErrorActionPreference, like bash -e.
 defaults:
   run:
@@ -43,17 +41,15 @@ defaults:
 
 jobs:
   plan:
-    runs-on: ${{ startsWith(vars.CI_RUNNER, '[') && fromJSON(vars.CI_RUNNER) || vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          # Per runner and per job: runners on one host share a home folder, so the default
-          # ~/setup-pnpm is wiped by one job while another is using it (EBUSY).
-          dest: ${{ runner.temp }}/setup-pnpm
-      - uses: actions/setup-node@v4
+          persist-credentials: false
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -74,16 +70,18 @@ jobs:
 
   build:
     needs: plan
-    runs-on: ${{ startsWith(vars.CI_RUNNER, '[') && fromJSON(vars.CI_RUNNER) || vars.CI_RUNNER || 'windows-latest' }}
+    runs-on: windows-latest
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     name: build (${{ matrix.app }}, ${{ matrix.channel }})
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Check out ${{ matrix.repo }}@${{ matrix.ref }}
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: ${{ matrix.repo }}
           ref: ${{ matrix.ref }}
@@ -91,11 +89,13 @@ jobs:
           token: ${{ secrets[matrix.sourceTokenSecret] || github.token }}
           path: source
           fetch-depth: 0
+          # The app's build scripts and dependencies run in this job: don't leave the token in .git/config.
+          persist-credentials: false
 
       - name: Work out the version
         id: version
         env:
-          GH_TOKEN: ${{ secrets[matrix.publishTokenSecret] || github.token }}
+          GH_TOKEN: ${{ github.token }}
           FORCE: ${{ inputs.force }}
           APP: ${{ matrix.app }}
           CHANNEL: ${{ matrix.channel }}
@@ -119,13 +119,9 @@ jobs:
           }
           exit 0
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
         if: steps.version.outputs.skip != 'true'
-        with:
-          # Per runner and per job: runners on one host share a home folder, so the default
-          # ~/setup-pnpm is wiped by one job while another is using it (EBUSY).
-          dest: ${{ runner.temp }}/setup-pnpm
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         if: steps.version.outputs.skip != 'true'
         with:
           node-version-file: .nvmrc
@@ -150,7 +146,7 @@ jobs:
           node scripts/package-app.ts --app $env:APP --source source --channel $env:CHANNEL --out out
           Set-Content out/plan.json $env:MATRIX
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: steps.version.outputs.skip != 'true'
         with:
           name: build-${{ matrix.app }}-${{ matrix.channel }}
@@ -163,36 +159,32 @@ jobs:
   publish:
     needs: build
     if: ${{ !cancelled() }}
-    runs-on: ${{ startsWith(vars.CI_RUNNER, '[') && fromJSON(vars.CI_RUNNER) || vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     # One index update at a time across runs.
     concurrency:
       group: publish-index
       cancel-in-progress: false
-    env:
-      WORKFLOW_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          # Per runner and per job: runners on one host share a home folder, so the default
-          # ~/setup-pnpm is wiped by one job while another is using it (EBUSY).
-          dest: ${{ runner.temp }}/setup-pnpm
-      - uses: actions/setup-node@v4
+          persist-credentials: false
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: build-*
           path: builds
 
       - name: Publish builds and update each app's releases.json
+        # The workflow's own token: every app publishes in this repository (checked in the catalog
+        # tests), and this step never sees any other secret.
         env:
-          # Each app publishes with its own token, named by publishTokenSecret in its catalog entry.
-          # Secrets are masked in the log.
-          SECRETS: ${{ toJSON(secrets) }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           # Runs a gh command whose failure is expected (nothing to delete, no index yet); true if it worked.
@@ -204,7 +196,6 @@ jobs:
 
           $infos = @(Get-ChildItem builds/*/build-info.json -ErrorAction SilentlyContinue)
           if ($infos.Count -eq 0) { Write-Output 'Nothing new to publish.'; exit 0 }
-          $secrets = $env:SECRETS | ConvertFrom-Json -AsHashtable
 
           foreach ($infoFile in $infos) {
             $dir = $infoFile.DirectoryName
@@ -214,15 +205,6 @@ jobs:
             $repo = $plan.releasesRepo
             $prefix = $plan.tagPrefix
             $indexTag = $plan.indexTag
-            if ($plan.publishTokenSecret) {
-              $env:GH_TOKEN = $secrets[$plan.publishTokenSecret]
-              if (-not $env:GH_TOKEN) {
-                Write-Output "::error::secret $($plan.publishTokenSecret) for $app is not set"
-                exit 1
-              }
-            } else {
-              $env:GH_TOKEN = $env:WORKFLOW_TOKEN
-            }
             $version = $info.version
             $channel = $info.channel
             $file = $info.fileName
