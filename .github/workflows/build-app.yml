@@ -31,7 +31,8 @@ permissions:
   contents: write
 
 env:
-  KEEP_BUILDS: 5
+  # Builds kept per channel: each new build replaces the previous one.
+  KEEP_BUILDS: 1
 
 # PowerShell 7, preinstalled on GitHub's runners. A failing native command doesn't stop a pwsh script by itself: multi-command scripts turn
 # that on with $PSNativeCommandUseErrorActionPreference, like bash -e.
@@ -193,6 +194,17 @@ jobs:
             gh @args *> $null
             $LASTEXITCODE -eq 0
           }
+          # Runs a gh command that must work, three times 10 s apart: GitHub's API answers 5xx now and then.
+          function Invoke-Gh {
+            $PSNativeCommandUseErrorActionPreference = $false
+            for ($attempt = 1; $attempt -le 3; $attempt++) {
+              gh @args
+              if ($LASTEXITCODE -eq 0) { return }
+              Write-Output "::warning::gh $($args[0]) $($args[1]) failed (attempt $attempt of 3)"
+              if ($attempt -lt 3) { Start-Sleep -Seconds 10 }
+            }
+            throw "gh $($args -join ' ') failed 3 times"
+          }
 
           $infos = @(Get-ChildItem builds/*/build-info.json -ErrorAction SilentlyContinue)
           if ($infos.Count -eq 0) { Write-Output 'Nothing new to publish.'; exit 0 }
@@ -212,24 +224,39 @@ jobs:
             $flags = @('--latest=false')
             if ($channel -eq 'dev') { $flags += '--prerelease' }
 
-            $null = Test-Gh release delete $tag -R $repo --yes --cleanup-tag
-            gh release create $tag (Join-Path $dir $file) -R $repo @flags `
-              --title "$app $version" --notes "Channel **$channel**, built from $($plan.repo)@$($info.commit)."
+            # Order matters: a failure at any point must leave releases.json listing only builds
+            # that exist. 1. publish the build, 2. read and update the index, 3. save it, and only
+            # then 4. delete the builds it dropped. A failure leaves extra releases, never missing ones.
 
-            if (-not (Test-Gh release view $indexTag -R $repo)) {
-              gh release create $indexTag -R $repo --title "$app release index" --latest=false `
+            # 1. A forced rebuild replaces the file of its release rather than deleting the release.
+            if (Test-Gh release view $tag -R $repo) {
+              Invoke-Gh release upload $tag (Join-Path $dir $file) -R $repo --clobber
+            } else {
+              Invoke-Gh release create $tag (Join-Path $dir $file) -R $repo @flags `
+                --title "$app $version" --notes "Channel **$channel**, built from $($plan.repo)@$($info.commit)."
+            }
+
+            # 2. An existing index must be read: starting from an empty one would drop every other build.
+            Remove-Item releases.json -ErrorAction SilentlyContinue
+            if (Test-Gh release view $indexTag -R $repo) {
+              Invoke-Gh release download $indexTag -R $repo --pattern releases.json --dir . --clobber
+            } else {
+              Invoke-Gh release create $indexTag -R $repo --title "$app release index" --latest=false `
                 --notes "releases.json: the $app builds the installer offers."
             }
-            Remove-Item releases.json -ErrorAction SilentlyContinue
-            $null = Test-Gh release download $indexTag -R $repo --pattern releases.json --dir . --clobber
-
             $url = "https://github.com/$repo/releases/download/$tag/$file"
             $dropped = @(node scripts/update-index.ts --index releases.json --build $infoFile.FullName `
               --url $url --keep $env:KEEP_BUILDS --tag-prefix $prefix)
+
+            # 3. Save the index.
+            Invoke-Gh release upload $indexTag releases.json -R $repo --clobber
+
+            # 4. Delete the builds it no longer lists. A failure here only leaves a stray release.
             foreach ($old in $dropped) {
-              if ($old) { $null = Test-Gh release delete $old -R $repo --yes --cleanup-tag }
+              if ($old -and -not (Test-Gh release delete $old -R $repo --yes --cleanup-tag)) {
+                Write-Output "::warning::could not delete ${old}, delete it by hand"
+              }
             }
-            gh release upload $indexTag releases.json -R $repo --clobber
 
             @(
               "### $app ($channel): $version"
