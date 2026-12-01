@@ -1,7 +1,11 @@
 import type { PrerequisiteId } from './prerequisites.ts';
 import type { Channel } from './releases.ts';
 
-/** Where an app's builds are published: `releases.json` in one release, a release per build. */
+/**
+ * Where an app's builds are published: `releases.json` in one release, a release per build.
+ * Always this repository (clement75000/App-Installer): the build workflow publishes with its own
+ * token, which can write nowhere else.
+ */
 export interface ReleaseLocation {
   owner: string;
   repo: string;
@@ -63,11 +67,6 @@ export interface BuildSource {
    * the repository is private. Each app has its own token.
    */
   sourceTokenSecret: string;
-  /**
-   * Actions secret holding this app's token to publish in `releases` (Contents: Read and
-   * write). Unset: the workflow's own token, which can only publish in this repository.
-   */
-  publishTokenSecret?: string;
   packaging: PnpmNodeServerPackaging;
 }
 
