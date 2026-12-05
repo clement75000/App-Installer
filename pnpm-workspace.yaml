@@ -3,3 +3,7 @@ allowBuilds:
   electron: true
   esbuild: true
   electron-winstaller: false
+
+# Security pins for transitive deps that Dependabot cannot bump on its own.
+overrides:
+  'minimatch@>=11.0.6 <11.0.10': 11.0.10
