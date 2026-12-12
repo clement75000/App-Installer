@@ -108,10 +108,11 @@ async function runElevated(script: string, failure: string): Promise<void> {
 
 /** Deletes the app's firewall rule, asking for administrator only when the rule exists. */
 export async function removeFirewallRule(app: AppDefinition): Promise<void> {
-  if (!app.prerequisites.includes('firewall')) return;
-  if ((await firewallPort(app.firewallRule)) === undefined) return;
+  const rule = app.firewallRule;
+  if (!app.prerequisites.includes('firewall') || rule === undefined) return;
+  if ((await firewallPort(rule)) === undefined) return;
   await runElevated(
-    firewallRemoveScript(app.firewallRule),
+    firewallRemoveScript(rule),
     'The app was removed, but not its firewall rule (administrator permission refused?).',
   );
 }
@@ -132,7 +133,9 @@ export async function checkPrerequisites(
       inCommunity(PACKAGES.a32nx),
       wants('simbridge') ? simbridgeRunning() : false,
       wants('coherent') ? coherentDebuggerUp() : false,
-      wants('firewall') ? firewallPort(app.firewallRule) : undefined,
+      wants('firewall') && app.firewallRule !== undefined
+        ? firewallPort(app.firewallRule)
+        : undefined,
       wants('mobiflight')
         ? latestMobiflight().then(
             (release) => release.version,
@@ -195,6 +198,7 @@ export async function fixPrerequisite(
       await shell.openExternal(FBW_INSTALLER_URL);
       return undefined;
     case 'add-firewall-rule': {
+      if (app.firewallRule === undefined) return undefined;
       // One UAC prompt; the elevated PowerShell replaces the rule.
       await runElevated(
         firewallScript(app.firewallRule, appSettings.port),

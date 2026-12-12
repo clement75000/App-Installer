@@ -1,5 +1,6 @@
 import { makeStyles, tokens } from '@fluentui/react-components';
 import type { AppStatus } from '../../shared/ipc.ts';
+import { CommunityPackageCard } from '../components/CommunityPackageCard.tsx';
 import { ServerCard } from '../components/ServerCard.tsx';
 import { VersionCard } from '../components/VersionCard.tsx';
 
@@ -17,7 +18,11 @@ export function HomePage({ app }: { app: AppStatus }) {
   return (
     <div className={styles.page}>
       <VersionCard app={app} />
-      <ServerCard app={app} />
+      {app.kind === 'msfs-community' ? (
+        <CommunityPackageCard app={app} />
+      ) : (
+        <ServerCard app={app} />
+      )}
     </div>
   );
 }

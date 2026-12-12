@@ -86,6 +86,7 @@ function registerIpc(c: InstallerController) {
   forApp(IPC.checkForUpdates, c, (id) => c.app(id).checkForUpdates());
   forApp(IPC.install, c, (id) => c.app(id).install());
   forApp(IPC.rollback, c, (id) => c.app(id).rollback());
+  forApp(IPC.copyToCommunity, c, (id) => c.app(id).copyToCommunity());
   forApp(IPC.uninstall, c, (id, keepData) => c.app(id).uninstall(keepData === true));
   forApp(IPC.start, c, (id) => c.app(id).start());
   forApp(IPC.stop, c, (id) => c.app(id).stop());
@@ -153,6 +154,7 @@ if (!app.requestSingleInstanceLock()) {
     for (const appController of controller.all()) {
       void appController.checkForUpdates();
       void appController.checkPrerequisites();
+      void appController.refreshCommunity();
     }
   });
 

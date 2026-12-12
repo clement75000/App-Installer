@@ -1,17 +1,28 @@
 import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import type { BrowserWindow } from 'electron';
-import type { AppDefinition, ReleaseLocation } from '../core/app-definition.ts';
+import { defaultPort, type AppDefinition, type ReleaseLocation } from '../core/app-definition.ts';
+import { deployPackage, removePackage } from '../core/community-package.ts';
 import { GithubReleaseSource } from '../core/github-source.ts';
 import { buildDir, installBuild, readInstallState, rollback, uninstall } from '../core/install.ts';
 import { resolveLaunch, serverUrls } from '../core/launch.ts';
 import { appPaths, defaultAppRoot, type AppPaths, type InstallerPaths } from '../core/paths.ts';
-import type { PrerequisiteFix } from '../core/prerequisites.ts';
+import { packageVersion, type PrerequisiteFix } from '../core/prerequisites.ts';
 import { isEmptyFolder, moveAppFolder, sameFolder } from '../core/relocate.ts';
 import { isInstallerSupported, latestBuild, type ReleaseIndex } from '../core/releases.ts';
 import { resolveAppSettings, type AppSettings, type Settings } from '../core/state.ts';
-import type { AppStatus, PrerequisitesStatus, ServerStatus } from '../shared/ipc.ts';
-import { checkPrerequisites, fixPrerequisite, removeFirewallRule } from './prerequisites.ts';
+import type {
+  AppStatus,
+  CommunityPackageStatus,
+  PrerequisitesStatus,
+  ServerStatus,
+} from '../shared/ipc.ts';
+import {
+  checkPrerequisites,
+  fixPrerequisite,
+  removeFirewallRule,
+  resolveCommunity,
+} from './prerequisites.ts';
 import { ServerProcess } from './server-process.ts';
 
 function folderStatus(paths: InstallerPaths, appId: string, root: string) {
@@ -55,7 +66,8 @@ export class AppController {
     this.status = status;
     this.server = new ServerProcess({
       onLine: (line) => {
-        const pairingCode = app.launch.pairingCode?.(line);
+        const pairingCode =
+          app.launch.kind === 'node-server' ? app.launch.pairingCode?.(line) : undefined;
         if (pairingCode) this.setServer({ pairingCode });
       },
       onReady: () => {
@@ -74,9 +86,10 @@ export class AppController {
       id: app.id,
       name: app.name,
       description: app.description,
-      pairs: app.launch.pairingCode !== undefined,
+      kind: app.launch.kind,
+      pairs: app.launch.kind === 'node-server' && app.launch.pairingCode !== undefined,
       sourceUrl: `https://github.com/${app.build.repo}`,
-      settings: resolveAppSettings(shared.settings(), app.id, app.launch.defaultPort),
+      settings: resolveAppSettings(shared.settings(), app.id, defaultPort(app.launch)),
       folder: folderStatus(shared.paths, app.id, paths.root),
       installed: await readInstallState(paths.root),
       latest: undefined,
@@ -84,6 +97,7 @@ export class AppController {
       task: { kind: 'idle' },
       server: { state: 'stopped', urls: [], pairingCode: undefined, error: undefined },
       prerequisites: { items: undefined, checking: false, fixing: undefined },
+      community: undefined,
       error: undefined,
     });
   }
@@ -102,6 +116,23 @@ export class AppController {
     const channelChanged = settings.channel !== this.status.settings.channel;
     this.update({ settings });
     if (channelChanged) this.refreshLatest();
+    void this.refreshCommunity();
+  }
+
+  /**
+   * MSFS add-ons: reads which version of the package is in the Community folder in use. Also
+   * called at startup and after every change of the Community folder.
+   */
+  async refreshCommunity(): Promise<void> {
+    if (this.app.launch.kind !== 'msfs-community') return;
+    const community = await resolveCommunity(this.shared.settings());
+    const status: CommunityPackageStatus = {
+      folder: community?.path,
+      version: community
+        ? await packageVersion(community.path, this.app.launch.packageFolder)
+        : undefined,
+    };
+    this.update({ community: status });
   }
 
   async checkForUpdates(): Promise<void> {
@@ -129,6 +160,7 @@ export class AppController {
       await this.whileStopped(async () => {
         this.update({ installed: await installBuild(this.paths.root, build, zip) });
       });
+      await this.deployToCommunity();
     });
   }
 
@@ -136,8 +168,16 @@ export class AppController {
     await this.runTask(() =>
       this.whileStopped(async () => {
         this.update({ installed: await rollback(this.paths.root) });
-      }),
+      }).then(() => this.deployToCommunity()),
     );
+  }
+
+  /** MSFS add-ons: copies the installed package into the Community folder in use (again). */
+  async copyToCommunity(): Promise<void> {
+    await this.runTask(async () => {
+      this.update({ task: { kind: 'installing' } });
+      await this.deployToCommunity();
+    });
   }
 
   /** Stops the app, deletes its builds (and data unless `keepData`) and its firewall rule. */
@@ -145,6 +185,7 @@ export class AppController {
     await this.runTask(async () => {
       this.update({ task: { kind: 'uninstalling' } });
       await this.stop();
+      await this.removeFromCommunity();
       const installed = await uninstall(this.paths.root, this.paths.data, { keepData });
       this.update({ installed });
       await removeFirewallRule(this.app);
@@ -182,7 +223,7 @@ export class AppController {
 
   async start(): Promise<void> {
     const build = this.status.installed.current;
-    if (!build || this.server.running) return;
+    if (this.app.launch.kind !== 'node-server' || !build || this.server.running) return;
     const settings = this.appSettings();
     const launch = resolveLaunch(this.app.launch, {
       buildDir: buildDir(this.paths.root, build),
@@ -238,7 +279,36 @@ export class AppController {
   }
 
   private appSettings(): AppSettings {
-    return resolveAppSettings(this.shared.settings(), this.app.id, this.app.launch.defaultPort);
+    return resolveAppSettings(this.shared.settings(), this.app.id, defaultPort(this.app.launch));
+  }
+
+  /** MSFS add-ons: copies the current build's package into the Community folder in use. */
+  private async deployToCommunity(): Promise<void> {
+    const build = this.status.installed.current;
+    if (this.app.launch.kind !== 'msfs-community' || !build) return;
+    const community = await resolveCommunity(this.shared.settings());
+    if (!community) {
+      throw new Error(
+        `${this.app.name} is downloaded, but no MSFS Community folder was found: choose it on the Prerequisites page, then install again.`,
+      );
+    }
+    try {
+      await deployPackage(
+        buildDir(this.paths.root, build),
+        this.app.launch.packageFolder,
+        community.path,
+      );
+    } finally {
+      await this.refreshCommunity();
+    }
+  }
+
+  /** MSFS add-ons: removes the package from the Community folder in use. */
+  private async removeFromCommunity(): Promise<void> {
+    if (this.app.launch.kind !== 'msfs-community') return;
+    const community = await resolveCommunity(this.shared.settings());
+    if (community) await removePackage(this.app.launch.packageFolder, community.path);
+    await this.refreshCommunity();
   }
 
   /**
