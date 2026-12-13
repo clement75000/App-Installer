@@ -29,17 +29,26 @@ export function UninstallButton({ app, disabled }: { app: AppStatus; disabled: b
         <DialogBody>
           <DialogTitle>Uninstall {app.name}?</DialogTitle>
           <DialogContent>
-            <Text block>
-              This stops {app.name} and deletes its installed versions. If a firewall rule was
-              added, Windows asks for administrator permission to remove it.
-            </Text>
-            <Checkbox
-              checked={keepData}
-              onChange={(_event, data) => {
-                setKeepData(data.checked === true);
-              }}
-              label="Keep my data (paired devices, settings and caches) for a later reinstall"
-            />
+            {app.kind === 'msfs-community' ? (
+              <Text block>
+                This removes {app.name} from the MSFS Community folder and deletes its installed
+                versions. Close the simulator first.
+              </Text>
+            ) : (
+              <Text block>
+                This stops {app.name} and deletes its installed versions. If a firewall rule was
+                added, Windows asks for administrator permission to remove it.
+              </Text>
+            )}
+            {app.kind === 'node-server' && (
+              <Checkbox
+                checked={keepData}
+                onChange={(_event, data) => {
+                  setKeepData(data.checked === true);
+                }}
+                label="Keep my data (paired devices, settings and caches) for a later reinstall"
+              />
+            )}
           </DialogContent>
           <DialogActions>
             <DialogTrigger disableButtonEnhancement>

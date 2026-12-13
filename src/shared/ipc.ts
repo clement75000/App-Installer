@@ -29,11 +29,21 @@ export interface PrerequisitesStatus {
   fixing: PrerequisiteFix | undefined;
 }
 
+/** An MSFS add-on's package in the Community folder in use. */
+export interface CommunityPackageStatus {
+  /** The Community folder in use; undefined when none is chosen or found. */
+  folder: string | undefined;
+  /** `package_version` of the copy there; undefined when it isn't there. */
+  version: string | undefined;
+}
+
 /** One app of the catalog, as the window shows it. */
 export interface AppStatus {
   id: string;
   name: string;
   description: string;
+  /** A server the installer runs, or an MSFS add-on copied into the Community folder. */
+  kind: 'node-server' | 'msfs-community';
   /** Whether the app shows a pairing code (has a `pairingCode` reader). */
   pairs: boolean;
   /** GitHub URL of the app's source repository. */
@@ -48,6 +58,8 @@ export interface AppStatus {
   task: Task;
   server: ServerStatus;
   prerequisites: PrerequisitesStatus;
+  /** MSFS add-ons only; undefined until read, and for servers. */
+  community: CommunityPackageStatus | undefined;
   error: string | undefined;
 }
 
@@ -94,6 +106,8 @@ export interface InstallerApi {
   checkForUpdates(appId: string): Promise<void>;
   install(appId: string): Promise<void>;
   rollback(appId: string): Promise<void>;
+  /** MSFS add-ons: copies the installed package into the Community folder in use again. */
+  copyToCommunity(appId: string): Promise<void>;
   /** Stops and removes the app, and its firewall rule; `keepData` keeps paired devices and caches. */
   uninstall(appId: string, keepData: boolean): Promise<void>;
   start(appId: string): Promise<void>;
@@ -126,6 +140,7 @@ export const IPC = {
   checkForUpdates: 'installer:check',
   install: 'installer:install',
   rollback: 'installer:rollback',
+  copyToCommunity: 'installer:copy-to-community',
   uninstall: 'installer:uninstall',
   start: 'installer:start',
   stop: 'installer:stop',

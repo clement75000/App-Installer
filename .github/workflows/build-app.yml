@@ -2,8 +2,15 @@
 # release and lists it in the app's releases.json (an asset of its index release).
 #
 # Runs only when started by hand, or by an app repository's opt-in trigger: repository_dispatch
-# `app-pushed` with client_payload.branch (and client_payload.app, default remote-cockpit).
+# `app-pushed` with client_payload.branch (and client_payload.app, default remote-cockpit;
+# client_payload.tag, for prebuilt-release apps, names the release to mirror).
 # There is no schedule.
+#
+# Two packaging kinds (src/core/app-definition.ts):
+#   pnpm-node-server  check out the app, build it, package it with a portable Node;
+#   prebuilt-release  download the zip the app's own CI published, check it and republish it.
+#                     No app code runs here. A private app's read token is named literally in
+#                     the download step (secrets.NAME), one line per app.
 #
 # GitHub-hosted runners only: ubuntu-latest for plan and publish, windows-latest for build.
 name: Build app
@@ -62,9 +69,11 @@ jobs:
           INPUT_CHANNEL: ${{ inputs.channel }}
           PAYLOAD_APP: ${{ github.event.client_payload.app || 'remote-cockpit' }}
           PAYLOAD_BRANCH: ${{ github.event.client_payload.branch }}
+          PAYLOAD_TAG: ${{ github.event.client_payload.tag }}
         run: |
           if ($env:EVENT -eq 'repository_dispatch') {
-            node scripts/ci-plan.ts --app $env:PAYLOAD_APP --branch $env:PAYLOAD_BRANCH >> $env:GITHUB_OUTPUT
+            $tag = if ($env:PAYLOAD_TAG) { @('--tag', $env:PAYLOAD_TAG) } else { @() }
+            node scripts/ci-plan.ts --app $env:PAYLOAD_APP --branch $env:PAYLOAD_BRANCH @tag >> $env:GITHUB_OUTPUT
           } else {
             node scripts/ci-plan.ts --app $env:INPUT_APP --channel $env:INPUT_CHANNEL >> $env:GITHUB_OUTPUT
           }
@@ -82,6 +91,7 @@ jobs:
           persist-credentials: false
 
       - name: Check out ${{ matrix.repo }}@${{ matrix.ref }}
+        if: matrix.packaging == 'pnpm-node-server'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ matrix.repo }}
@@ -95,6 +105,7 @@ jobs:
           persist-credentials: false
 
       - name: Work out the version
+        if: matrix.packaging == 'pnpm-node-server'
         id: version
         env:
           GH_TOKEN: ${{ github.token }}
@@ -121,15 +132,62 @@ jobs:
           }
           exit 0
 
+      - name: Download the ${{ matrix.app }} release
+        if: matrix.packaging == 'prebuilt-release'
+        id: prebuilt
+        env:
+          # The app's read token: one literal secret per private app (never secrets[expression]).
+          GH_TOKEN: ${{ matrix.app == 'shot-director' && secrets.SHOT_DIRECTOR_READ_TOKEN || '' }}
+          FORCE: ${{ inputs.force }}
+          APP: ${{ matrix.app }}
+          REPO: ${{ matrix.repo }}
+          SOURCE_TAG: ${{ matrix.sourceTag }}
+          PATTERN: ${{ matrix.assetPattern }}
+          CHANNEL: ${{ matrix.channel }}
+          TAG_PREFIX: ${{ matrix.tagPrefix }}
+          RELEASES_REPO: ${{ matrix.releasesRepo }}
+          PUBLISH_TOKEN: ${{ github.token }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          if (-not $env:GH_TOKEN) {
+            throw "No read token for $env:REPO: add its secret to this repository (docs/adding-an-app.md)."
+          }
+          # Empty tag: the latest release (never a prerelease).
+          $tag = $env:SOURCE_TAG
+          if (-not $tag) { $tag = gh release view -R $env:REPO --json tagName --jq .tagName }
+          gh release download $tag -R $env:REPO --pattern $env:PATTERN --dir asset
+          $files = @(Get-ChildItem asset -File)
+          if ($files.Count -ne 1) { throw "Release $tag of $env:REPO has $($files.Count) assets matching $env:PATTERN, expected 1." }
+          $commit = gh api "repos/$env:REPO/commits/$tag" --jq .sha
+          # The version is what the pattern's * matched: shot-director-<version>.zip.
+          $prefix, $suffix = $env:PATTERN.Split('*')
+          $name = $files[0].Name
+          $appVersion = $name.Substring($prefix.Length, $name.Length - $prefix.Length - $suffix.Length)
+          $version = "$env:CHANNEL-$appVersion"
+          "asset=$($files[0].FullName)" >> $env:GITHUB_OUTPUT
+          "commit=$commit" >> $env:GITHUB_OUTPUT
+          "version=$version" >> $env:GITHUB_OUTPUT
+          Write-Output "$env:APP $version from $env:REPO release $tag ($commit)"
+          if ($env:FORCE -ne 'true') {
+            $env:GH_TOKEN = $env:PUBLISH_TOKEN
+            $PSNativeCommandUseErrorActionPreference = $false
+            gh release view "$env:TAG_PREFIX$version" -R $env:RELEASES_REPO *> $null
+            if ($LASTEXITCODE -eq 0) {
+              Write-Output "::notice::$env:APP $version is already published, skipping (use force to rebuild)"
+              "skip=true" >> $env:GITHUB_OUTPUT
+            }
+          }
+          exit 0
+
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        if: steps.version.outputs.skip != 'true'
+        if: steps.version.outputs.skip != 'true' && steps.prebuilt.outputs.skip != 'true'
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: steps.version.outputs.skip != 'true'
+        if: steps.version.outputs.skip != 'true' && steps.prebuilt.outputs.skip != 'true'
         with:
           node-version-file: .nvmrc
 
       - name: Build ${{ matrix.app }}
-        if: steps.version.outputs.skip != 'true'
+        if: matrix.packaging == 'pnpm-node-server' && steps.version.outputs.skip != 'true'
         working-directory: source
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
@@ -137,19 +195,26 @@ jobs:
           pnpm build
 
       - name: Package
-        if: steps.version.outputs.skip != 'true'
+        if: steps.version.outputs.skip != 'true' && steps.prebuilt.outputs.skip != 'true'
         env:
           MATRIX: ${{ toJSON(matrix) }}
           APP: ${{ matrix.app }}
           CHANNEL: ${{ matrix.channel }}
+          PACKAGING: ${{ matrix.packaging }}
+          ASSET: ${{ steps.prebuilt.outputs.asset }}
+          COMMIT: ${{ steps.prebuilt.outputs.commit }}
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           pnpm install --frozen-lockfile
-          node scripts/package-app.ts --app $env:APP --source source --channel $env:CHANNEL --out out
+          if ($env:PACKAGING -eq 'prebuilt-release') {
+            node scripts/package-app.ts --app $env:APP --asset $env:ASSET --commit $env:COMMIT --channel $env:CHANNEL --out out
+          } else {
+            node scripts/package-app.ts --app $env:APP --source source --channel $env:CHANNEL --out out
+          }
           Set-Content out/plan.json $env:MATRIX
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: steps.version.outputs.skip != 'true'
+        if: steps.version.outputs.skip != 'true' && steps.prebuilt.outputs.skip != 'true'
         with:
           name: build-${{ matrix.app }}-${{ matrix.channel }}
           path: |
