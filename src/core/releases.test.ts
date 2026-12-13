@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   addBuild,
+  buildVersion,
   compareVersions,
   emptyIndex,
   isInstallerSupported,
@@ -63,6 +64,13 @@ describe('latestBuild', () => {
 });
 
 describe('versions', () => {
+  it('names a build after its channel, commit count and short sha, for every app', () => {
+    expect(buildVersion('dev', 439, 'c982f05aa1b2c3d4e5f60718293a4b5c6d7e8f90')).toBe(
+      'dev-439-c982f05',
+    );
+    expect(buildVersion('stable', 65, 'f0ca9a4')).toBe('stable-65-f0ca9a4');
+  });
+
   it('compares x.y.z numerically', () => {
     expect(compareVersions('1.10.0', '1.9.0')).toBeGreaterThan(0);
     expect(compareVersions('1.0.0', '1.0.0')).toBe(0);

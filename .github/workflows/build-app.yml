@@ -159,13 +159,16 @@ jobs:
           $files = @(Get-ChildItem asset -File)
           if ($files.Count -ne 1) { throw "Release $tag of $env:REPO has $($files.Count) assets matching $env:PATTERN, expected 1." }
           $commit = gh api "repos/$env:REPO/commits/$tag" --jq .sha
-          # The version is what the pattern's * matched: shot-director-<version>.zip.
-          $prefix, $suffix = $env:PATTERN.Split('*')
-          $name = $files[0].Name
-          $appVersion = $name.Substring($prefix.Length, $name.Length - $prefix.Length - $suffix.Length)
-          $version = "$env:CHANNEL-$appVersion"
+          # Named like a server build, <channel>-<commit count>-<short sha> (src/core/releases.ts,
+          # buildVersion). The count is the number of pages of one commit each, read from the
+          # Link header; a single commit has no Link header.
+          $headers = (gh api --include "repos/$env:REPO/commits?sha=$commit&per_page=1") -join "`n"
+          $last = [regex]::Match($headers, '[?&]page=(\d+)>; rel="last"')
+          $count = if ($last.Success) { $last.Groups[1].Value } else { '1' }
+          $version = "$env:CHANNEL-$count-$($commit.Substring(0, 7))"
           "asset=$($files[0].FullName)" >> $env:GITHUB_OUTPUT
           "commit=$commit" >> $env:GITHUB_OUTPUT
+          "count=$count" >> $env:GITHUB_OUTPUT
           "version=$version" >> $env:GITHUB_OUTPUT
           Write-Output "$env:APP $version from $env:REPO release $tag ($commit)"
           if ($env:FORCE -ne 'true') {
@@ -203,11 +206,12 @@ jobs:
           PACKAGING: ${{ matrix.packaging }}
           ASSET: ${{ steps.prebuilt.outputs.asset }}
           COMMIT: ${{ steps.prebuilt.outputs.commit }}
+          COUNT: ${{ steps.prebuilt.outputs.count }}
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           pnpm install --frozen-lockfile
           if ($env:PACKAGING -eq 'prebuilt-release') {
-            node scripts/package-app.ts --app $env:APP --asset $env:ASSET --commit $env:COMMIT --channel $env:CHANNEL --out out
+            node scripts/package-app.ts --app $env:APP --asset $env:ASSET --commit $env:COMMIT --count $env:COUNT --channel $env:CHANNEL --out out
           } else {
             node scripts/package-app.ts --app $env:APP --source source --channel $env:CHANNEL --out out
           }
