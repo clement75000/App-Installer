@@ -24,6 +24,7 @@ import {
   resolveCommunity,
 } from './prerequisites.ts';
 import { ServerProcess } from './server-process.ts';
+import { findWorkFolder, importIntoInbox, importMessage } from '../core/work-folder.ts';
 
 function folderStatus(paths: InstallerPaths, appId: string, root: string) {
   const defaultPath = defaultAppRoot(paths, appId);
@@ -98,6 +99,16 @@ export class AppController {
       server: { state: 'stopped', urls: [], pairingCode: undefined, error: undefined },
       prerequisites: { items: undefined, checking: false, fixing: undefined },
       community: undefined,
+      workFolder:
+        app.launch.kind === 'msfs-community' && app.launch.workFolder
+          ? {
+              path: undefined,
+              noun: app.launch.workFolder.noun,
+              inbox: app.launch.workFolder.inbox,
+              extensions: [...app.launch.workFolder.extensions],
+              message: undefined,
+            }
+          : undefined,
       error: undefined,
     });
   }
@@ -133,6 +144,43 @@ export class AppController {
         : undefined,
     };
     this.update({ community: status });
+    this.refreshWorkFolder(community?.source);
+  }
+
+  /** The work folder of the edition whose Community folder is in use, once the add-on made it. */
+  private refreshWorkFolder(source: string | undefined): void {
+    const current = this.status.workFolder;
+    if (!current || this.app.launch.kind !== 'msfs-community') return;
+    const path = findWorkFolder(process.env, this.app.launch.packageFolder, source);
+    if (path !== current.path) this.update({ workFolder: { ...current, path } });
+  }
+
+  /** The work folder, read again (it appears once the add-on has run in the simulator). */
+  async workFolderPath(): Promise<string | undefined> {
+    await this.refreshCommunity();
+    return this.status.workFolder?.path;
+  }
+
+  /** Copies `files` into the work folder's inbox and says how it went. */
+  async importIntoWorkFolder(files: readonly string[]): Promise<void> {
+    const current = this.status.workFolder;
+    const spec = this.app.launch.kind === 'msfs-community' ? this.app.launch.workFolder : undefined;
+    if (!current || !spec) return;
+    const folder = await this.workFolderPath();
+    const set = (text: string, ok: boolean) => {
+      const latest = this.status.workFolder;
+      if (latest) this.update({ workFolder: { ...latest, message: { text, ok } } });
+    };
+    if (!folder) {
+      set(`Start the simulator once with ${this.app.name} installed: it makes its folder.`, false);
+      return;
+    }
+    try {
+      const result = await importIntoInbox(files, folder, spec);
+      set(importMessage(result, spec, this.app.name), result.copied.length > 0);
+    } catch (error) {
+      set(`Could not copy: ${message(error)}`, false);
+    }
   }
 
   async checkForUpdates(): Promise<void> {

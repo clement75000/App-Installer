@@ -29,6 +29,11 @@ export const shotDirector: AppDefinition = {
       tokenSecret: 'SHOT_DIRECTOR_READ_TOKEN',
     },
   },
-  launch: { kind: 'msfs-community', packageFolder: 'shot-director' },
+  launch: {
+    kind: 'msfs-community',
+    packageFolder: 'shot-director',
+    // Its panel imports .sdtake / .sdpack files from Inbox, and saves takes to Exports.
+    workFolder: { inbox: 'Inbox', extensions: ['sdtake', 'sdpack'], noun: 'takes' },
+  },
   prerequisites: ['community'],
 };

@@ -1,5 +1,6 @@
 import type { PrerequisiteId } from './prerequisites.ts';
 import type { Channel } from './releases.ts';
+import type { WorkFolderSpec } from './work-folder.ts';
 
 /**
  * Where an app's builds are published: `releases.json` in one release, a release per build.
@@ -47,6 +48,8 @@ export interface MsfsCommunityLaunch {
   kind: 'msfs-community';
   /** Folder name inside the build, and in the Community folder (e.g. `shot-director`). */
   packageFolder: string;
+  /** A module with a work folder: the window opens it and copies files into its inbox. */
+  workFolder?: WorkFolderSpec;
 }
 
 export type AppLaunch = NodeServerLaunch | MsfsCommunityLaunch;
