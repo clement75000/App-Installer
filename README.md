@@ -60,6 +60,8 @@ pnpm dist                               # release/app-installer-<version>-win-x6
 node scripts/package-app.ts --app remote-cockpit --source <built checkout> --channel stable
 ```
 
+On Windows, `.\start.ps1` does the install and Electron download steps when they are missing, then runs `pnpm start`.
+
 Layout:
 
 - `src/catalog/`: the apps the installer offers
