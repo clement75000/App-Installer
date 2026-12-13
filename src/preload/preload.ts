@@ -35,6 +35,8 @@ const api: InstallerApi = {
   resetCommunityFolder: () => call(IPC.resetCommunityFolder),
   useDetectedCommunityFolder: (path) => call(IPC.useDetectedCommunityFolder, path),
   openCommunityFolder: () => call(IPC.openCommunityFolder),
+  openWorkFolder: (appId) => call(IPC.openWorkFolder, appId),
+  importIntoWorkFolder: (appId) => call(IPC.importIntoWorkFolder, appId),
   openUrl: (url) => call(IPC.openUrl, url),
 };
 

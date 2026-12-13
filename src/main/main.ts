@@ -131,6 +131,26 @@ function registerIpc(c: InstallerController) {
     const folder = c.getStatus().community?.path;
     if (folder) await shell.openPath(folder);
   });
+  forApp(IPC.openWorkFolder, c, async (id) => {
+    const folder = await c.app(id).workFolderPath();
+    if (folder) await shell.openPath(folder);
+  });
+  forApp(IPC.importIntoWorkFolder, c, async (id) => {
+    const controller = c.app(id);
+    const spec = controller.getStatus().workFolder;
+    if (!spec) return;
+    const options: Electron.OpenDialogOptions = {
+      title: `Import ${spec.noun} into ${controller.app.name}`,
+      properties: ['openFile', 'multiSelections'],
+      filters: [{ name: `${controller.app.name} ${spec.noun}`, extensions: spec.extensions }],
+    };
+    const result = window
+      ? await dialog.showOpenDialog(window, options)
+      : await dialog.showOpenDialog(options);
+    if (!result.canceled && result.filePaths.length > 0) {
+      await controller.importIntoWorkFolder(result.filePaths);
+    }
+  });
   ipcMain.handle(IPC.openUrl, async (_event, url: unknown) => {
     const link = webUrl(z.string().parse(url));
     if (link) await shell.openExternal(link);

@@ -60,7 +60,21 @@ export interface AppStatus {
   prerequisites: PrerequisitesStatus;
   /** MSFS add-ons only; undefined until read, and for servers. */
   community: CommunityPackageStatus | undefined;
+  /** MSFS add-ons with a work folder only. */
+  workFolder: WorkFolderStatus | undefined;
   error: string | undefined;
+}
+
+/** An MSFS add-on's work folder (where its module reads files). */
+export interface WorkFolderStatus {
+  /** Undefined until the add-on has run once in the simulator (its module makes the folder). */
+  path: string | undefined;
+  /** What the files are (e.g. `takes`), the inbox's name and the extensions it imports. */
+  noun: string;
+  inbox: string;
+  extensions: string[];
+  /** What the last import did. */
+  message: { text: string; ok: boolean } | undefined;
 }
 
 export interface CommunityStatus {
@@ -130,6 +144,8 @@ export interface InstallerApi {
   /** Uses the Community folder of one of the `detected` installs. */
   useDetectedCommunityFolder(path: string): Promise<void>;
   openCommunityFolder(): Promise<void>;
+  openWorkFolder(appId: string): Promise<void>;
+  importIntoWorkFolder(appId: string): Promise<void>;
   openUrl(url: string): Promise<void>;
 }
 
@@ -156,5 +172,7 @@ export const IPC = {
   resetCommunityFolder: 'installer:reset-community-folder',
   useDetectedCommunityFolder: 'installer:use-detected-community-folder',
   openCommunityFolder: 'installer:open-community-folder',
+  openWorkFolder: 'installer:open-work-folder',
+  importIntoWorkFolder: 'installer:import-into-work-folder',
   openUrl: 'installer:open-url',
 } as const;
