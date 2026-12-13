@@ -17,7 +17,7 @@ const useStyles = makeStyles({
   url: { fontFamily: tokens.fontFamilyMonospace },
 });
 
-/** One app's install location, network settings (servers only) and source repository. */
+/** One app's install location (shown only, for add-ons), network settings (servers only) and source repository. */
 export function AppSettingsPage({ app }: { app: AppStatus }) {
   const surfaceStyles = useSurfaceStyles();
   const styles = useStyles();
