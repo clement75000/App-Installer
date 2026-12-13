@@ -22,6 +22,8 @@ export const shotDirector: AppDefinition = {
     packaging: {
       kind: 'prebuilt-release',
       assetPattern: 'shot-director-*.zip',
+      // The build is named <channel>-<commit count>-<sha> like Remote Cockpit's; this version
+      // (e.g. 0.2.0) is kept in its manifest.json as appVersion.
       assetVersion: /^shot-director-(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)\.zip$/,
       // Stable: the latest release (vX.Y.Z on main). Dev: the rolling prerelease CI refreshes.
       releaseTags: { stable: undefined, dev: 'dev-build' },

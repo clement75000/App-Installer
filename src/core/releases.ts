@@ -49,6 +49,14 @@ export function parseReleaseIndex(raw: unknown): ParseResult {
   return { ok: true, index: result.data };
 }
 
+/**
+ * A build's version, for every app: `<channel>-<commit count>-<short sha>` of the commit it was
+ * built from (e.g. `dev-439-c982f05`). The count grows with every commit, the sha names it.
+ */
+export function buildVersion(channel: Channel, commitCount: number, commit: string): string {
+  return `${channel}-${String(commitCount)}-${commit.slice(0, 7)}`;
+}
+
 export function latestBuild(index: ReleaseIndex, channel: Channel): AppBuild | undefined {
   return index.channels[channel][0];
 }

@@ -15,7 +15,7 @@
  *
  * Usage: node scripts/package-app.ts --app <id> --channel stable|dev --out <dir>
  *          --source <checkout>                    (pnpm-node-server)
- *          --asset <zip> --commit <sha>           (prebuilt-release)
+ *          --asset <zip> --commit <sha> --count <n>    (prebuilt-release: n = commits up to sha)
  */
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -32,7 +32,7 @@ import type {
 } from '../src/core/app-definition.ts';
 import { cmdSafeArgs } from '../src/core/cmd-args.ts';
 import { extractZip } from '../src/core/install.ts';
-import { channelSchema } from '../src/core/releases.ts';
+import { buildVersion, channelSchema } from '../src/core/releases.ts';
 
 /** The app's own licence files, copied to the package root when the app has them. */
 const LICENCE_FILES = ['LICENSE', 'THIRD-PARTY-NOTICES.md'];
@@ -43,6 +43,7 @@ const { values } = parseArgs({
     source: { type: 'string' },
     asset: { type: 'string' },
     commit: { type: 'string' },
+    count: { type: 'string' },
     channel: { type: 'string' },
     out: { type: 'string', default: 'out' },
   },
@@ -136,8 +137,8 @@ async function packagePnpm(packaging: PnpmNodeServerPackaging): Promise<Packaged
   }
 
   const commit = run('git', ['rev-parse', 'HEAD'], source);
-  const count = run('git', ['rev-list', '--count', 'HEAD'], source);
-  const version = `${channel}-${count}-${commit.slice(0, 7)}`;
+  const count = Number(run('git', ['rev-list', '--count', 'HEAD'], source));
+  const version = buildVersion(channel, count, commit);
 
   await rm(out, { recursive: true, force: true });
   await mkdir(staging, { recursive: true });
@@ -178,9 +179,11 @@ async function packagePrebuilt(packaging: PrebuiltReleasePackaging): Promise<Pac
     .string()
     .regex(/^[0-9a-f]{40}$/, 'expected a full commit SHA')
     .parse(values.commit);
+  const count = z.coerce.number().int().positive().parse(values.count);
+  // The app's own version (e.g. 0.2.0) stays in manifest.json; the build is named like any other.
   const appVersion = packaging.assetVersion.exec(basename(asset))?.[1];
   if (!appVersion) throw new Error(`${basename(asset)} does not name a version`);
-  const version = `${channel}-${appVersion}`;
+  const version = buildVersion(channel, count, commit);
 
   await rm(out, { recursive: true, force: true });
   await mkdir(staging, { recursive: true });
