@@ -79,8 +79,8 @@ export interface PnpmNodeServerPackaging {
 
 /**
  * The app's own CI builds it: the build workflow downloads a zip from a release of the app's
- * repository and republishes it. The zip holds `packageFolder/` at its root. Lets the app's
- * repository stay private: only a read token for its releases is needed (`tokenSecret`).
+ * repository and republishes it. The zip holds `packageFolder/` at its root. The repository must
+ * be public: the workflow reads it with its own token.
  */
 export interface PrebuiltReleasePackaging {
   kind: 'prebuilt-release';
@@ -92,11 +92,6 @@ export interface PrebuiltReleasePackaging {
   releaseTags: Record<Channel, string | undefined>;
   /** Folder the zip must hold at its root (checked before publishing). */
   packageFolder: string;
-  /**
-   * Actions secret of this repository holding a token that can read the app's releases.
-   * build-app.yml names it literally; update it there when adding such an app.
-   */
-  tokenSecret: string;
 }
 
 export type AppPackaging = PnpmNodeServerPackaging | PrebuiltReleasePackaging;

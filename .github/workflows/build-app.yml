@@ -9,8 +9,8 @@
 # Two packaging kinds (src/core/app-definition.ts):
 #   pnpm-node-server  check out the app, build it, package it with a portable Node;
 #   prebuilt-release  download the zip the app's own CI published, check it and republish it.
-#                     No app code runs here. A private app's read token is named literally in
-#                     the download step (secrets.NAME), one line per app.
+#                     No app code runs here. The app's repository is public: the workflow's
+#                     own token downloads it.
 #
 # GitHub-hosted runners only: ubuntu-latest for plan and publish, windows-latest for build.
 name: Build app
@@ -136,8 +136,8 @@ jobs:
         if: matrix.packaging == 'prebuilt-release'
         id: prebuilt
         env:
-          # The app's read token: one literal secret per private app (never secrets[expression]).
-          GH_TOKEN: ${{ matrix.app == 'shot-director' && secrets.SHOT_DIRECTOR_READ_TOKEN || '' }}
+          # Add-on repositories are public, like server apps': the workflow's own token reads them.
+          GH_TOKEN: ${{ github.token }}
           FORCE: ${{ inputs.force }}
           APP: ${{ matrix.app }}
           REPO: ${{ matrix.repo }}
@@ -149,9 +149,6 @@ jobs:
           PUBLISH_TOKEN: ${{ github.token }}
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
-          if (-not $env:GH_TOKEN) {
-            throw "No read token for $env:REPO: add its secret to this repository (docs/adding-an-app.md)."
-          }
           # Empty tag: the latest release (never a prerelease).
           $tag = $env:SOURCE_TAG
           if (-not $tag) { $tag = gh release view -R $env:REPO --json tagName --jq .tagName }
