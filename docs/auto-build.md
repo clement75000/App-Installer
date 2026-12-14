@@ -10,7 +10,7 @@ Go to <https://github.com/settings/personal-access-tokens/new> and fill in:
 
 | Field                             | Value                                                      |
 | --------------------------------- | ---------------------------------------------------------- |
-| Token name                        | `Remote-Cockpit · INSTALLER_DISPATCH_TOKEN`                |
+| Token name                        | `INSTALLER_DISPATCH_TOKEN` (shared by every app)           |
 | Expiration                        | 90 days, or a custom date                                  |
 | Resource owner                    | `clement75000`                                             |
 | Repository access                 | **Only select repositories** → **App-Installer**           |
@@ -18,7 +18,7 @@ Go to <https://github.com/settings/personal-access-tokens/new> and fill in:
 
 Leave every other permission on **No access**. Click **Generate token** and copy it.
 
-This token lives in the **other** repository (the app's), not in App-Installer.
+The token is stored in the app repositories (the same token in each one's `INSTALLER_DISPATCH_TOKEN` secret), not in App-Installer. See [secrets-and-tokens.md](secrets-and-tokens.md).
 
 ### 2. Configure Remote-Cockpit
 
