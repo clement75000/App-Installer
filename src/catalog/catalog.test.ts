@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { APPS, findApp } from './index.ts';
@@ -32,16 +31,6 @@ describe('catalog', () => {
   it('publishes every app in this repository, where the build workflow can write', () => {
     for (const app of APPS) {
       expect(`${app.releases.owner}/${app.releases.repo}`).toBe('clement75000/App-Installer');
-    }
-  });
-
-  it('names the read token of every prebuilt app literally in the build workflow', () => {
-    const workflow = readFileSync(join('.github', 'workflows', 'build-app.yml'), 'utf8');
-    for (const app of APPS) {
-      if (app.build.packaging.kind !== 'prebuilt-release') continue;
-      expect(workflow).toContain(
-        `matrix.app == '${app.id}' && secrets.${app.build.packaging.tokenSecret}`,
-      );
     }
   });
 

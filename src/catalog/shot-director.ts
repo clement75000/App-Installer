@@ -1,7 +1,7 @@
 import type { AppDefinition } from '../core/app-definition.ts';
 
 /**
- * Shot Director (github.com/clement75000/Shot-Director, private): an MSFS 2020/2024 toolbar add-on
+ * Shot Director (github.com/clement75000/Shot-Director, public): an MSFS 2020/2024 toolbar add-on
  * to create, play and share camera moves. Its own CI builds the Community package; this installer
  * mirrors the zip of a release and copies the `shot-director` folder into the Community folder.
  */
@@ -28,7 +28,6 @@ export const shotDirector: AppDefinition = {
       // Stable: the latest release (vX.Y.Z on main). Dev: the rolling prerelease CI refreshes.
       releaseTags: { stable: undefined, dev: 'dev-build' },
       packageFolder: 'shot-director',
-      tokenSecret: 'SHOT_DIRECTOR_READ_TOKEN',
     },
   },
   launch: {
