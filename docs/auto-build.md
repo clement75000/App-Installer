@@ -1,6 +1,6 @@
 # Automatic builds on push (opt-in)
 
-By default, builds run only when you start **Build app** by hand. Remote-Cockpit can also ask for a build after every push to `main` or `dev`, through its workflow `.github/workflows/notify-installer.yml`. It does nothing until you turn it on.
+By default, builds run only when you start **Build app** by hand. Remote-Cockpit can also ask for a build after every push to `main` or `dev`, through its workflow `.github/workflows/notify-installer.yml`. It does nothing until you turn it on. Shot-Director has the same workflow and the same settings. [secrets-and-tokens.md](secrets-and-tokens.md) lists them for every app.
 
 ## Turn it on
 
@@ -10,7 +10,7 @@ Go to <https://github.com/settings/personal-access-tokens/new> and fill in:
 
 | Field                             | Value                                                      |
 | --------------------------------- | ---------------------------------------------------------- |
-| Token name                        | `Remote-Cockpit notify installer`                          |
+| Token name                        | `Remote-Cockpit · INSTALLER_DISPATCH_TOKEN`                |
 | Expiration                        | 90 days, or a custom date                                  |
 | Resource owner                    | `clement75000`                                             |
 | Repository access                 | **Only select repositories** → **App-Installer**           |

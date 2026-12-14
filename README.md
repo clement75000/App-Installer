@@ -21,6 +21,7 @@ To add an app, see [docs/adding-an-app.md](docs/adding-an-app.md).
 
 ## Setup
 
+- [Secrets, variables and tokens](docs/secrets-and-tokens.md): what each repository needs, and how tokens are named.
 - [Give the installer access to the builds](docs/installer-token.md): only needed if an app's builds are published in a private repository.
 - [Build an app by hand](docs/manual-build.md): the inputs of **Build app** and what a run publishes.
 - [Automatic builds on push](docs/auto-build.md), opt-in and off by default.
