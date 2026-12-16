@@ -19,6 +19,7 @@ const api: InstallerApi = {
   checkForUpdates: (appId) => call(IPC.checkForUpdates, appId),
   install: (appId) => call(IPC.install, appId),
   rollback: (appId) => call(IPC.rollback, appId),
+  copyToCommunity: (appId) => call(IPC.copyToCommunity, appId),
   uninstall: (appId, keepData) => call(IPC.uninstall, appId, keepData),
   start: (appId) => call(IPC.start, appId),
   stop: (appId) => call(IPC.stop, appId),
@@ -34,6 +35,8 @@ const api: InstallerApi = {
   resetCommunityFolder: () => call(IPC.resetCommunityFolder),
   useDetectedCommunityFolder: (path) => call(IPC.useDetectedCommunityFolder, path),
   openCommunityFolder: () => call(IPC.openCommunityFolder),
+  openWorkFolder: (appId) => call(IPC.openWorkFolder, appId),
+  importIntoWorkFolder: (appId) => call(IPC.importIntoWorkFolder, appId),
   openUrl: (url) => call(IPC.openUrl, url),
 };
 

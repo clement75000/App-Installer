@@ -1,18 +1,19 @@
 # App Installer
 
-A Windows installer and updater for apps published on GitHub, in the style of the FlyByWire installer. It offers every app in its built-in [catalog](src/catalog/index.ts). The first app is [Remote Cockpit](https://github.com/clement75000/Remote-Cockpit).
+A Windows installer and updater for apps published on GitHub, in the style of the FlyByWire installer. It offers every app in its built-in [catalog](src/catalog/index.ts): [Remote Cockpit](https://github.com/clement75000/Remote-Cockpit), a local server, and Shot Director, an MSFS add-on it copies into the Community folder.
 
 For each app, the installer lets you:
 
 - install the **Stable** or the **Development** build, update it, and go back to the previous version
 - check and fix the app's prerequisites (for Remote Cockpit: the MSFS Community folder, the MobiFlight WASM module, SimBridge, the A32NX and the firewall rule)
 - start and stop the app, and show its address, a QR code and the pairing code for a tablet
-- uninstall it: its builds, its firewall rule and, if you choose, its data (paired devices, caches)
+- for an MSFS add-on, copy it into the MSFS Community folder, and show which version is there
+- uninstall it: its builds, its firewall rule and, if you choose, its data (paired devices, caches); an add-on is removed from the Community folder
 
 ## How it works
 
 1. **Catalog.** [`src/catalog/`](src/catalog/) describes each app ([`AppDefinition`](src/core/app-definition.ts)): its source repository and branches, how CI packages it, where its builds are published, how to launch it and which prerequisites apply. The installer and CI both read it.
-2. **Build.** [`build-app.yml`](.github/workflows/build-app.yml) checks out an app's repository at the channel's branch, builds it, and packages it into a zip with a portable Node ([`scripts/package-app.ts`](scripts/package-app.ts)). It runs only when started by hand (pick an app, or `all`, and a channel), or when an app repository's opt-in trigger fires. Each build becomes a release `<tagPrefix><channel>-<commit count>-<sha>`; only the newest per channel is kept.
+2. **Build.** [`build-app.yml`](.github/workflows/build-app.yml) checks out an app's repository at the channel's branch, builds it, and packages it into a zip with a portable Node ([`scripts/package-app.ts`](scripts/package-app.ts)). For an MSFS add-on built by its own CI, it downloads the zip of the add-on's release instead, checks it and republishes it. It runs only when started by hand (pick an app, or `all`, and a channel), or when an app repository's opt-in trigger fires. Each build becomes a release `<tagPrefix><channel>-<commit count>-<sha>`; only the newest per channel is kept.
 3. **Index.** Each app's builds are listed in its `releases.json`, an asset of its index release. The schema in [src/core/releases.ts](src/core/releases.ts) is the contract between the build workflow and the installer.
 4. **Install.** The installer reads `releases.json`, downloads the build, checks its sha256, installs it under `%LOCALAPPDATA%\AppInstaller\apps\<app>\versions\<version>` and runs it.
 
@@ -20,6 +21,7 @@ To add an app, see [docs/adding-an-app.md](docs/adding-an-app.md).
 
 ## Setup
 
+- [Secrets, variables and tokens](docs/secrets-and-tokens.md): what each repository needs, and how tokens are named.
 - [Give the installer access to the builds](docs/installer-token.md): only needed if an app's builds are published in a private repository.
 - [Build an app by hand](docs/manual-build.md): the inputs of **Build app** and what a run publishes.
 - [Automatic builds on push](docs/auto-build.md), opt-in and off by default.
@@ -58,6 +60,8 @@ pnpm start                              # build and open the installer window
 pnpm dist                               # release/app-installer-<version>-win-x64.zip (or use the Build installer workflow)
 node scripts/package-app.ts --app remote-cockpit --source <built checkout> --channel stable
 ```
+
+On Windows, `.\start.ps1` does the install and Electron download steps when they are missing, then runs `pnpm start`.
 
 Layout:
 

@@ -2,10 +2,12 @@
  * Turns a build request into the matrix of .github/workflows/build-app.yml, from the catalog.
  *
  *   node scripts/ci-plan.ts --app <id|all> --channel <stable|dev|both>
- *   node scripts/ci-plan.ts --app <id> --branch <branch>      (repository_dispatch)
+ *   node scripts/ci-plan.ts --app <id> --branch <branch> [--tag <tag>]   (repository_dispatch)
  *
  * Prints `matrix=<json>` for $GITHUB_OUTPUT. Each entry: app, channel, repo, ref, tagPrefix,
- * indexTag and releasesRepo.
+ * indexTag, releasesRepo and packaging (the kind). `prebuilt-release` entries also carry
+ * sourceTag (the release to read; empty: the latest release; `--tag` overrides it) and
+ * assetPattern.
  */
 import { parseArgs } from 'node:util';
 import { APPS, findApp } from '../src/catalog/index.ts';
@@ -17,6 +19,7 @@ const { values } = parseArgs({
     app: { type: 'string', default: 'all' },
     channel: { type: 'string' },
     branch: { type: 'string' },
+    tag: { type: 'string' },
   },
 });
 
@@ -47,6 +50,13 @@ const include = pick().flatMap((app) =>
     tagPrefix: app.releases.tagPrefix,
     indexTag: app.releases.indexTag,
     releasesRepo: `${app.releases.owner}/${app.releases.repo}`,
+    packaging: app.build.packaging.kind,
+    ...(app.build.packaging.kind === 'prebuilt-release'
+      ? {
+          sourceTag: values.tag ?? app.build.packaging.releaseTags[channel] ?? '',
+          assetPattern: app.build.packaging.assetPattern,
+        }
+      : {}),
   })),
 );
 console.log(`matrix=${JSON.stringify({ include })}`);

@@ -33,34 +33,47 @@ const useStyles = makeStyles({
   actions: { display: 'flex', gap: tokens.spacingHorizontalS, flexWrap: 'wrap' },
 });
 
-/** Where the app's builds and data live, with a way to move them and to go back to the default. */
+/**
+ * Where the app's builds and data live. A server can be moved, and go back to the default. An MSFS
+ * add-on's builds are small and the simulator never reads them: the folder is only shown.
+ */
 export function InstallFolderCard({ app }: { app: AppStatus }) {
   const surfaceStyles = useSurfaceStyles();
   const styles = useStyles();
   const { id, folder, task } = app;
   const busy = task.kind !== 'idle';
+  const addon = app.kind === 'msfs-community';
 
   return (
     <Card className={surfaceStyles.card}>
       <CardHeader
-        header={<Text weight="semibold">Install location</Text>}
-        description="Builds and data are moved to the new folder. A running app is stopped while it moves, then started again."
+        header={<Text weight="semibold">{addon ? 'Downloaded versions' : 'Install location'}</Text>}
+        description={
+          addon
+            ? `The installer keeps the current and the previous version of ${app.name} here, to go back to the previous one or copy it into the Community folder again without downloading. The simulator never reads this folder.`
+            : 'Builds and data are moved to the new folder. A running app is stopped while it moves, then started again.'
+        }
       />
       <div className={styles.path}>
         <Folder20Regular className={styles.icon} />
         <Text className={styles.pathText}>{folder.path}</Text>
-        <Badge appearance="tint" color={folder.isDefault ? 'informative' : 'brand'}>
-          {folder.isDefault ? 'Default' : 'Custom'}
-        </Badge>
+        {!addon && (
+          <Badge appearance="tint" color={folder.isDefault ? 'informative' : 'brand'}>
+            {folder.isDefault ? 'Default' : 'Custom'}
+          </Badge>
+        )}
       </div>
       <div className={styles.actions}>
-        <Button
-          icon={<Folder20Regular />}
-          disabled={busy}
-          onClick={() => void window.installer.chooseInstallFolder(id)}
-        >
-          Change…
-        </Button>
+        {!addon && (
+          <Button
+            icon={<Folder20Regular />}
+            disabled={busy}
+            onClick={() => void window.installer.chooseInstallFolder(id)}
+          >
+            Change…
+          </Button>
+        )}
+        {/* An add-on moved by an older installer can still go back to the default. */}
         {!folder.isDefault && (
           <Tooltip content={folder.defaultPath} relationship="description">
             <Button
