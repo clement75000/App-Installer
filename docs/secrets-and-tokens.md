@@ -30,11 +30,11 @@ Rules:
 
 ### Shot-Director (sends builds to App-Installer)
 
-| Kind     | Name                           | Value                            | Description                                                                                                       |
-| -------- | ------------------------------ | -------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Secret   | `INSTALLER_DISPATCH_TOKEN`     | Token `INSTALLER_DISPATCH_TOKEN` | Lets `notify-installer.yml` ask App-Installer to mirror the release it just published (`dev-build`, or `vX.Y.Z`). |
-| Variable | `INSTALLER_AUTOBUILD`          | `true`                           | Turns the notify job on.                                                                                          |
-| Variable | `INSTALLER_AUTOBUILD_BRANCHES` | `main,dev` (default)             | Optional, as for Remote-Cockpit.                                                                                  |
+| Kind     | Name                           | Value                            | Description                                                                                                                     |
+| -------- | ------------------------------ | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Secret   | `INSTALLER_DISPATCH_TOKEN`     | Token `INSTALLER_DISPATCH_TOKEN` | Lets `notify-installer.yml` ask App-Installer to mirror the release it just published (`main-build`, `dev-build`, or `vX.Y.Z`). |
+| Variable | `INSTALLER_AUTOBUILD`          | `true`                           | Turns the notify job on.                                                                                                        |
+| Variable | `INSTALLER_AUTOBUILD_BRANCHES` | `main,dev` (default)             | Optional, as for Remote-Cockpit.                                                                                                |
 
 ### App-Installer (builds and publishes)
 

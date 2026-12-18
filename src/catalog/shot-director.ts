@@ -25,8 +25,9 @@ export const shotDirector: AppDefinition = {
       // The build is named <channel>-<commit count>-<sha> like Remote Cockpit's; this version
       // (e.g. 0.2.0) is kept in its manifest.json as appVersion.
       assetVersion: /^shot-director-(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)\.zip$/,
-      // Stable: the latest release (vX.Y.Z on main). Dev: the rolling prerelease CI refreshes.
-      releaseTags: { stable: undefined, dev: 'dev-build' },
+      // The rolling prereleases its CI refreshes on every push to main and dev, so Stable follows
+      // main like Remote Cockpit's. Its vX.Y.Z releases are for flightsim.to and GitHub.
+      releaseTags: { stable: 'main-build', dev: 'dev-build' },
       packageFolder: 'shot-director',
     },
   },

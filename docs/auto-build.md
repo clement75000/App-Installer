@@ -1,6 +1,25 @@
 # Automatic builds on push (opt-in)
 
-By default, builds run only when you start **Build app** by hand. Remote-Cockpit can also ask for a build after every push to `main` or `dev`, through its workflow `.github/workflows/notify-installer.yml`. It does nothing until you turn it on. Shot-Director has the same workflow and the same settings. [secrets-and-tokens.md](secrets-and-tokens.md) lists them for every app.
+By default, builds run only when you start **Build app** by hand. Remote-Cockpit and Shot-Director can also ask for a build after every push to `main` (Stable) or `dev` (Dev). It does nothing until you turn it on. [secrets-and-tokens.md](secrets-and-tokens.md) lists the settings for every app.
+
+## How it works
+
+Both apps work the same way:
+
+1. A push to `main` or `dev` runs the app's **CI**.
+2. Once CI has passed, its `notify` job calls the reusable workflow `.github/workflows/notify-installer.yml`. A commit that fails CI is never built here.
+3. That workflow sends a `repository_dispatch` of type `app-pushed` to this repository, with `client_payload`:
+
+   | Field    | Value                                                                                   |
+   | -------- | --------------------------------------------------------------------------------------- |
+   | `app`    | The catalog id: `remote-cockpit` or `shot-director`                                     |
+   | `branch` | `main` (Stable) or `dev` (Dev)                                                          |
+   | `sha`    | The commit pushed                                                                       |
+   | `tag`    | `prebuilt-release` apps only: the release holding the zip (`main-build` or `dev-build`) |
+
+4. **Build app** builds that channel: Remote-Cockpit from its source, Shot-Director from the zip its own CI published (it needs the MSFS SDK, which this repository doesn't have).
+
+Shot-Director's `vX.Y.Z` tags also notify, with `branch: main` and the tag: its public GitHub releases.
 
 ## Turn it on
 

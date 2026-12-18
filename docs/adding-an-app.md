@@ -24,7 +24,7 @@ The app's repository must:
 The add-on's own CI builds the Community package, so the installer needs neither the MSFS SDK nor the add-on's source. Its repository must:
 
 - publish a release asset matching `assetPattern`, a zip whose only root folder is the package (`packageFolder`, with its MSFS `manifest.json`), named so that the `*` of the pattern is the version (e.g. `shot-director-0.2.0.zip`);
-- publish Stable builds as its **latest release**, and Dev builds as a release with a fixed tag (`releaseTags.dev`, e.g. a rolling `dev-build` prerelease);
+- publish each channel's build as a release with a fixed tag (`releaseTags`, e.g. rolling `main-build` and `dev-build` prereleases its CI refreshes on every push), or leave `releaseTags.stable` undefined to mirror its **latest release**;
 - be public: the build workflow downloads its releases with its own token, which can read any public repository and no private one.
 
 The build job downloads the zip, checks it holds only the package, adds the installer's `manifest.json` next to it and publishes it as `<tagPrefix><channel>-<commit count>-<short sha>`, the commit the release points at, like a server build (e.g. `shot-director-dev-65-f0ca9a4`). The app's own version (`assetVersion`, e.g. `0.2.0`) is kept in the build's `manifest.json` as `appVersion`. On the user's PC, the installer installs the build like any other, then copies the package folder into the MSFS Community folder in use. Rollback copies the previous version back, and uninstalling removes the folder. The Community folder is the one chosen in the installer, otherwise the first MSFS install found.
