@@ -85,11 +85,14 @@ describe('Shot Director', () => {
     if (packaging.kind !== 'prebuilt-release') throw new Error('Shot Director is prebuilt');
     expect(packaging.assetVersion.exec('shot-director-0.1.0.zip')?.[1]).toBe('0.1.0');
     expect(packaging.assetVersion.exec('shot-director-0.2.0-dev.17.zip')?.[1]).toBe('0.2.0-dev.17');
+    expect(packaging.assetVersion.exec('shot-director-0.2.0-stable.17.f0ca9a4.zip')?.[1]).toBe(
+      '0.2.0-stable.17.f0ca9a4',
+    );
     expect(packaging.assetVersion.exec('flightsim-to-0.1.0.zip')).toBeNull();
   });
 
-  it('mirrors the latest release for Stable and the rolling dev build for Dev', () => {
+  it('mirrors the rolling main and dev builds for Stable and Dev', () => {
     if (packaging.kind !== 'prebuilt-release') throw new Error('Shot Director is prebuilt');
-    expect(packaging.releaseTags).toEqual({ stable: undefined, dev: 'dev-build' });
+    expect(packaging.releaseTags).toEqual({ stable: 'main-build', dev: 'dev-build' });
   });
 });
