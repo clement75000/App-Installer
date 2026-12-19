@@ -16,6 +16,9 @@ function stateOf(app: AppStatus): State {
   if (!app.installed.current) return { text: 'Not installed', color: 'informative' };
   if (!app.community?.folder) return { text: 'No Community folder', color: 'warning' };
   if (app.community.version === undefined) return { text: 'Not in the folder', color: 'warning' };
+  if (app.community.version !== app.installed.current.version) {
+    return { text: 'Not the installed build', color: 'warning' };
+  }
   return { text: 'In the Community folder', color: 'success' };
 }
 
@@ -25,6 +28,16 @@ export function CommunityPackageCard({ app }: { app: AppStatus }) {
   const { id, installed, task, community } = app;
   const state = stateOf(app);
   const missing = installed.current !== undefined && community?.version === undefined;
+  // Another build than the installed one: copying it over is the next step.
+  const other =
+    installed.current !== undefined &&
+    community?.version !== undefined &&
+    community.version !== installed.current.version;
+  const copyLabel = missing
+    ? 'Copy to Community folder'
+    : other
+      ? `Copy ${installed.current?.version ?? ''}`
+      : 'Copy again';
 
   return (
     <Card className={styles.card}>
@@ -34,12 +47,12 @@ export function CommunityPackageCard({ app }: { app: AppStatus }) {
         actions={
           <>
             <Button
-              appearance={missing ? 'primary' : 'secondary'}
+              appearance={missing || other ? 'primary' : 'secondary'}
               icon={<ArrowSync20Regular />}
               disabled={!installed.current || !community?.folder || task.kind !== 'idle'}
               onClick={() => void window.installer.copyToCommunity(id)}
             >
-              {missing ? 'Copy to Community folder' : 'Copy again'}
+              {copyLabel}
             </Button>
             <Button
               appearance="subtle"

@@ -7,7 +7,7 @@ import { GithubReleaseSource } from '../core/github-source.ts';
 import { buildDir, installBuild, readInstallState, rollback, uninstall } from '../core/install.ts';
 import { resolveLaunch, serverUrls } from '../core/launch.ts';
 import { appPaths, defaultAppRoot, type AppPaths, type InstallerPaths } from '../core/paths.ts';
-import { packageVersion, type PrerequisiteFix } from '../core/prerequisites.ts';
+import { packageBuild, type PrerequisiteFix } from '../core/prerequisites.ts';
 import { isEmptyFolder, moveAppFolder, sameFolder } from '../core/relocate.ts';
 import { isInstallerSupported, latestBuild, type ReleaseIndex } from '../core/releases.ts';
 import { resolveAppSettings, type AppSettings, type Settings } from '../core/state.ts';
@@ -140,7 +140,7 @@ export class AppController {
     const status: CommunityPackageStatus = {
       folder: community?.path,
       version: community
-        ? await packageVersion(community.path, this.app.launch.packageFolder)
+        ? await packageBuild(community.path, this.app.launch.packageFolder)
         : undefined,
     };
     this.update({ community: status });
