@@ -1,7 +1,6 @@
 import {
   Button,
   Card,
-  CardHeader,
   makeStyles,
   MessageBar,
   MessageBarBody,
@@ -11,11 +10,12 @@ import {
 import { DocumentArrowDown20Regular, FolderOpen20Regular } from '@fluentui/react-icons';
 import type { AppStatus, WorkFolderStatus } from '../../shared/ipc.ts';
 import { surface } from '../motion.ts';
+import { CardTitleBar } from './CardTitleBar.tsx';
+import { FolderPath } from './FolderPath.tsx';
 
 const useStyles = makeStyles({
   card: { ...surface },
-  actions: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalM },
-  path: { fontFamily: tokens.fontFamilyMonospace, wordBreak: 'break-all' },
+  hint: { color: tokens.colorNeutralForeground2 },
 });
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -29,20 +29,16 @@ export function WorkFolderCard({ app, folder }: { app: AppStatus; folder: WorkFo
   const types = folder.extensions.map((e) => `.${e}`).join(' and ');
   return (
     <Card className={styles.card}>
-      <CardHeader
-        header={
-          <Text size={400} weight="semibold">
-            {capital(folder.noun)}
-          </Text>
-        }
-        action={
-          <div className={styles.actions}>
+      <CardTitleBar
+        title={capital(folder.noun)}
+        actions={
+          <>
             <Button
               appearance="primary"
               icon={<DocumentArrowDown20Regular />}
               onClick={() => void window.installer.importIntoWorkFolder(app.id)}
             >
-              Import file…
+              Import {folder.noun}…
             </Button>
             <Button
               appearance="subtle"
@@ -50,19 +46,22 @@ export function WorkFolderCard({ app, folder }: { app: AppStatus; folder: WorkFo
               disabled={!folder.path}
               onClick={() => void window.installer.openWorkFolder(app.id)}
             >
-              Open {folder.noun} folder
+              Open folder
             </Button>
-          </div>
+          </>
         }
       />
       {folder.path ? (
-        <Text>
-          Import file… copies {types} files into the {folder.inbox} folder of{' '}
-          <span className={styles.path}>{folder.path}</span>. Then, in the simulator, choose Import{' '}
-          {folder.inbox} files in {app.name}.
-        </Text>
+        <>
+          <FolderPath path={folder.path} />
+          <Text className={styles.hint}>
+            Copies downloaded {types} files into this folder&apos;s {folder.inbox}. Then, in the
+            simulator, choose <Text weight="semibold">Import {folder.inbox} files</Text> in{' '}
+            {app.name}.
+          </Text>
+        </>
       ) : (
-        <Text>
+        <Text className={styles.hint}>
           {app.name} makes its folder the first time it runs: start the simulator once with it
           installed.
         </Text>

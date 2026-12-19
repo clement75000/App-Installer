@@ -1,7 +1,6 @@
 import {
   Button,
   Card,
-  CardHeader,
   makeStyles,
   MessageBar,
   MessageBarBody,
@@ -19,6 +18,7 @@ import {
 import type { AppStatus } from '../../shared/ipc.ts';
 import { describeBuild, describeTask, taskProgress } from '../format.ts';
 import { surface } from '../motion.ts';
+import { CardTitleBar } from './CardTitleBar.tsx';
 import { UninstallButton } from './UninstallButton.tsx';
 
 /** A determinate bar when the progress is known, an indeterminate one otherwise. */
@@ -49,27 +49,26 @@ export function VersionCard({ app }: { app: AppStatus }) {
 
   return (
     <Card className={styles.card}>
-      <CardHeader
-        header={
-          <Text size={400} weight="semibold">
-            Version
-          </Text>
+      <CardTitleBar
+        title="Version"
+        actions={
+          <RadioGroup
+            layout="horizontal"
+            aria-label="Channel"
+            value={settings.channel}
+            disabled={busy}
+            onChange={(_event, data) => {
+              void window.installer.updateAppSettings(id, {
+                channel: data.value === 'dev' ? 'dev' : 'stable',
+              });
+            }}
+          >
+            <Radio value="stable" label="Stable" />
+            <Radio value="dev" label="Development" />
+          </RadioGroup>
         }
       />
-      <RadioGroup
-        layout="horizontal"
-        aria-label="Channel"
-        value={settings.channel}
-        disabled={busy}
-        onChange={(_event, data) => {
-          void window.installer.updateAppSettings(id, {
-            channel: data.value === 'dev' ? 'dev' : 'stable',
-          });
-        }}
-      >
-        <Radio value="stable" label="Stable" />
-        <Radio value="dev" label="Development" />
-      </RadioGroup>
+
       {settings.channel === 'dev' && (
         <MessageBar intent="warning">
           <MessageBarBody>Development builds are the newest work and may be broken.</MessageBarBody>
