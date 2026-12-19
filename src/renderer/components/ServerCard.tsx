@@ -1,16 +1,8 @@
-import {
-  Badge,
-  Button,
-  Card,
-  CardHeader,
-  Link,
-  makeStyles,
-  Text,
-  tokens,
-} from '@fluentui/react-components';
+import { Badge, Button, Card, Link, makeStyles, Text, tokens } from '@fluentui/react-components';
 import { DocumentText20Regular, Play20Filled, Stop20Filled } from '@fluentui/react-icons';
 import type { AppStatus, ServerState } from '../../shared/ipc.ts';
 import { surface } from '../motion.ts';
+import { CardTitleBar } from './CardTitleBar.tsx';
 import { QrCode } from './QrCode.tsx';
 
 const useStyles = makeStyles({
@@ -27,8 +19,6 @@ const useStyles = makeStyles({
     fontSize: tokens.fontSizeBase600,
     letterSpacing: '0.12em',
   },
-  title: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalS },
-  actions: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalM },
 });
 
 const LABELS: Record<ServerState, { text: string; color: 'success' | 'informative' | 'danger' }> = {
@@ -48,17 +38,11 @@ export function ServerCard({ app }: { app: AppStatus }) {
 
   return (
     <Card className={styles.card}>
-      <CardHeader
-        header={
-          <span className={styles.title}>
-            <Text size={400} weight="semibold">
-              Run
-            </Text>
-            <Badge color={label.color}>{label.text}</Badge>
-          </span>
-        }
-        action={
-          <div className={styles.actions}>
+      <CardTitleBar
+        title="Run"
+        badge={<Badge color={label.color}>{label.text}</Badge>}
+        actions={
+          <>
             {active ? (
               <Button icon={<Stop20Filled />} onClick={() => void window.installer.stop(id)}>
                 Stop
@@ -80,7 +64,7 @@ export function ServerCard({ app }: { app: AppStatus }) {
             >
               Open logs
             </Button>
-          </div>
+          </>
         }
       />
       {server.error && <Text role="alert">{server.error}</Text>}

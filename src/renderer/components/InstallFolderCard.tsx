@@ -11,25 +11,9 @@ import {
 import { ArrowReset20Regular, Folder20Regular, FolderOpen20Regular } from '@fluentui/react-icons';
 import type { AppStatus } from '../../shared/ipc.ts';
 import { useSurfaceStyles } from '../motion.ts';
+import { FolderPath } from './FolderPath.tsx';
 
 const useStyles = makeStyles({
-  path: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: tokens.spacingHorizontalS,
-    padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalM}`,
-    borderRadius: tokens.borderRadiusLarge,
-    backgroundColor: tokens.colorNeutralBackground2,
-    minWidth: 0,
-  },
-  pathText: {
-    flexGrow: 1,
-    minWidth: 0,
-    fontFamily: tokens.fontFamilyMonospace,
-    fontSize: tokens.fontSizeBase200,
-    overflowWrap: 'anywhere',
-  },
-  icon: { flexShrink: 0, color: tokens.colorNeutralForeground3 },
   actions: { display: 'flex', gap: tokens.spacingHorizontalS, flexWrap: 'wrap' },
 });
 
@@ -54,15 +38,16 @@ export function InstallFolderCard({ app }: { app: AppStatus }) {
             : 'Builds and data are moved to the new folder. A running app is stopped while it moves, then started again.'
         }
       />
-      <div className={styles.path}>
-        <Folder20Regular className={styles.icon} />
-        <Text className={styles.pathText}>{folder.path}</Text>
-        {!addon && (
-          <Badge appearance="tint" color={folder.isDefault ? 'informative' : 'brand'}>
-            {folder.isDefault ? 'Default' : 'Custom'}
-          </Badge>
-        )}
-      </div>
+      <FolderPath
+        path={folder.path}
+        badge={
+          !addon && (
+            <Badge appearance="tint" color={folder.isDefault ? 'informative' : 'brand'}>
+              {folder.isDefault ? 'Default' : 'Custom'}
+            </Badge>
+          )
+        }
+      />
       <div className={styles.actions}>
         {!addon && (
           <Button

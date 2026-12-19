@@ -12,6 +12,8 @@ const useStyles = makeStyles({
     gap: tokens.spacingHorizontalM,
     alignItems: 'stretch',
   },
+  // Its folder path is long: it takes the whole row rather than a narrow column.
+  wide: { gridColumn: '1 / -1' },
 });
 
 export function HomePage({ app }: { app: AppStatus }) {
@@ -26,7 +28,9 @@ export function HomePage({ app }: { app: AppStatus }) {
       )}
       {/* Also for a package copied in by hand: its folder is there once it has run. */}
       {app.workFolder && (app.installed.current || app.workFolder.path) && (
-        <WorkFolderCard app={app} folder={app.workFolder} />
+        <div className={styles.wide}>
+          <WorkFolderCard app={app} folder={app.workFolder} />
+        </div>
       )}
     </div>
   );
