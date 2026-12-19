@@ -13,17 +13,9 @@ import {
 import { ArrowReset20Regular, Folder20Regular, FolderOpen20Regular } from '@fluentui/react-icons';
 import type { CommunityStatus } from '../../shared/ipc.ts';
 import { useSurfaceStyles } from '../motion.ts';
+import { FolderPath } from './FolderPath.tsx';
 
 const useStyles = makeStyles({
-  path: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: tokens.spacingHorizontalS,
-    padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalM}`,
-    borderRadius: tokens.borderRadiusLarge,
-    backgroundColor: tokens.colorNeutralBackground2,
-    minWidth: 0,
-  },
   pathText: {
     flexGrow: 1,
     minWidth: 0,
@@ -31,8 +23,6 @@ const useStyles = makeStyles({
     fontSize: tokens.fontSizeBase200,
     overflowWrap: 'anywhere',
   },
-  missing: { flexGrow: 1, color: tokens.colorPaletteRedForeground1 },
-  icon: { flexShrink: 0, color: tokens.colorNeutralForeground3 },
   others: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalXS },
   other: {
     display: 'flex',
@@ -78,17 +68,11 @@ export function CommunityFolderCard({ community }: { community: CommunityStatus 
         description="Where add-ons such as MobiFlight and SimBridge are installed. Detected from MSFS 2024 or MSFS 2020 (Microsoft Store or Steam) unless you choose one."
       />
       {community ? (
-        <div className={styles.path}>
-          <Folder20Regular className={styles.icon} />
-          {community.path ? (
-            <Text className={styles.pathText}>{community.path}</Text>
-          ) : (
-            <Text className={styles.missing}>
-              No MSFS 2020 or 2024 install found. Choose the Community folder.
-            </Text>
-          )}
-          {sourceBadge(community)}
-        </div>
+        <FolderPath
+          path={community.path}
+          missing="No MSFS 2020 or 2024 install found. Choose the Community folder."
+          badge={sourceBadge(community)}
+        />
       ) : (
         <Spinner size="tiny" label="Looking for the simulator…" />
       )}

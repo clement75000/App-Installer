@@ -33,7 +33,10 @@ export interface PrerequisitesStatus {
 export interface CommunityPackageStatus {
   /** The Community folder in use; undefined when none is chosen or found. */
   folder: string | undefined;
-  /** `package_version` of the copy there; undefined when it isn't there. */
+  /**
+   * Build of the copy there, named like the installer's builds (`dev-161-ac0048f`), or its
+   * `package_version` when its manifest names no build; undefined when it isn't there.
+   */
   version: string | undefined;
 }
 

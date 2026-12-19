@@ -18,7 +18,8 @@ const useStyles = makeStyles({
   shell: {
     height: '100vh',
     display: 'grid',
-    gridTemplateColumns: 'minmax(220px, 260px) 1fr',
+    // Narrower on a small window, so the page's cards keep their width.
+    gridTemplateColumns: 'clamp(200px, 22vw, 260px) minmax(0, 1fr)',
     backgroundColor: tokens.colorNeutralBackground2,
   },
   scroller: { overflowY: 'auto', scrollbarGutter: 'stable' },

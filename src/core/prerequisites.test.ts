@@ -11,6 +11,7 @@ import {
   firewallQuery,
   firewallRemoveScript,
   firewallScript,
+  packageBuild,
   packageVersion,
   parseFirewallPort,
   parseInstalledPackagesPath,
@@ -174,6 +175,30 @@ describe('community packages', () => {
     expect(await packageVersion(community, 'absent')).toBeUndefined();
     await writeFile(join(community, 'pkg', 'manifest.json'), 'not json');
     expect(await packageVersion(community, 'pkg')).toBe('unknown version');
+  });
+
+  it('names the add-on build in the folder like the installer does', async () => {
+    const manifest = (lastUpdate: string) =>
+      JSON.stringify({
+        package_version: '0.1.0',
+        release_notes: { neutral: { LastUpdate: lastUpdate, OlderHistory: '' } },
+      });
+    await mkdir(join(community, 'pkg'));
+    await writeFile(join(community, 'pkg', 'manifest.json'), manifest('0.1.0-dev.161.ac0048f'));
+    expect(await packageBuild(community, 'pkg')).toBe('dev-161-ac0048f');
+    await writeFile(
+      join(community, 'pkg', 'manifest.json'),
+      manifest('0.1.0-stable.164.8cc141eb216b9f6853fa52f066c61a38bf28fe1d'),
+    );
+    expect(await packageBuild(community, 'pkg')).toBe('stable-164-8cc141e');
+    // A release copied in by hand names no build: its package_version is all there is.
+    await writeFile(join(community, 'pkg', 'manifest.json'), manifest('0.1.0'));
+    expect(await packageBuild(community, 'pkg')).toBe('0.1.0');
+    await writeFile(join(community, 'pkg', 'manifest.json'), '{"package_version":"1.2.3"}');
+    expect(await packageBuild(community, 'pkg')).toBe('1.2.3');
+    await writeFile(join(community, 'pkg', 'manifest.json'), 'not json');
+    expect(await packageBuild(community, 'pkg')).toBe('unknown version');
+    expect(await packageBuild(community, 'absent')).toBeUndefined();
   });
 
   it('installs MobiFlight over an older copy', async () => {

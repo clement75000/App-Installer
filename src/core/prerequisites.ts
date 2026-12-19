@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
+import { buildVersion } from './releases.ts';
 
 export const PACKAGES = {
   mobiflight: 'mobiflight-event-module',
@@ -59,6 +60,11 @@ export async function findSimInstalls(
 }
 
 const manifestSchema = z.object({ package_version: z.string() });
+const lastUpdateSchema = z.object({
+  release_notes: z.object({ neutral: z.object({ LastUpdate: z.string() }) }),
+});
+/** `<x.y.z>-<channel>.<commit count>.<sha>`, as the installer's add-on builds record it. */
+const buildNote = /^\d+\.\d+\.\d+-(stable|dev)\.(\d+)\.([0-9a-f]{7,40})$/;
 
 /** Version of a package in the Community folder, or undefined when it isn't there. */
 export async function packageVersion(
@@ -74,6 +80,33 @@ export async function packageVersion(
   } catch {
     return 'unknown version';
   }
+}
+
+/**
+ * Which build of an add-on is in the Community folder, named like the installer's builds
+ * (`dev-161-ac0048f`). MSFS needs a plain `x.y.z` in `package_version`, the same for every build
+ * of a release, so the build is read from `release_notes.neutral.LastUpdate`. Falls back to
+ * `package_version` when that note names no build; undefined when the package isn't there.
+ */
+export async function packageBuild(
+  community: string,
+  pkg: string,
+  read: ReadText = readText,
+): Promise<string | undefined> {
+  const text = await read(join(community, pkg, 'manifest.json'));
+  if (text === undefined) return undefined;
+  try {
+    const notes = lastUpdateSchema.safeParse(JSON.parse(text));
+    const match = notes.success
+      ? buildNote.exec(notes.data.release_notes.neutral.LastUpdate)
+      : null;
+    if (match?.[1] === 'stable' || match?.[1] === 'dev') {
+      return buildVersion(match[1], Number(match[2]), match[3] ?? '');
+    }
+  } catch {
+    // Not JSON: packageVersion says so.
+  }
+  return packageVersion(community, pkg, () => Promise.resolve(text));
 }
 
 export type PrerequisiteId =

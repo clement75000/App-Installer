@@ -41,7 +41,8 @@ function createWindow() {
   // never taller than the screen.
   const workArea = screen.getPrimaryDisplay().workAreaSize;
   window = new BrowserWindow({
-    width: Math.min(1040, workArea.width),
+    // Wide enough for the Home page's two columns of cards.
+    width: Math.min(1180, workArea.width),
     height: Math.min(860, workArea.height),
     minWidth: 720,
     minHeight: 560,
