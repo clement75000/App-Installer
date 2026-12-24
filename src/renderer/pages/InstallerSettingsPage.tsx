@@ -15,6 +15,7 @@ import type { InstallerStatus } from '../../shared/ipc.ts';
 import { TOKEN_HELP_URL } from '../../shared/links.ts';
 import { CommunityFolderCard } from '../components/CommunityFolderCard.tsx';
 import { AppearanceCard } from '../components/AppearanceCard.tsx';
+import { SelfUpdateCard } from '../components/SelfUpdateCard.tsx';
 import { useSurfaceStyles } from '../motion.ts';
 
 const useStyles = makeStyles({
@@ -24,7 +25,7 @@ const useStyles = makeStyles({
   row: { display: 'flex', gap: tokens.spacingHorizontalM, alignItems: 'end', flexWrap: 'wrap' },
 });
 
-/** Settings shared by every app: appearance, the MSFS Community folder and the GitHub token, shown while a releases repository is private. */
+/** Settings shared by every app: installer updates, appearance, the MSFS Community folder and the GitHub token, shown while a releases repository is private. */
 export function InstallerSettingsPage({ status }: { status: InstallerStatus }) {
   const surfaceStyles = useSurfaceStyles();
   const styles = useStyles();
@@ -38,6 +39,7 @@ export function InstallerSettingsPage({ status }: { status: InstallerStatus }) {
 
   return (
     <>
+      <SelfUpdateCard status={status} />
       <AppearanceCard />
       <CommunityFolderCard community={status.community} />
       <Card className={surfaceStyles.card}>

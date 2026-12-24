@@ -1,3 +1,4 @@
+import type { ChangelogRange, ChangelogResult } from '../core/changelog.ts';
 import type { Prerequisite, PrerequisiteFix } from '../core/prerequisites.ts';
 import type { AppBuild } from '../core/releases.ts';
 import type { RepoVisibility } from '../core/github-source.ts';
@@ -40,6 +41,14 @@ export interface CommunityPackageStatus {
   version: string | undefined;
 }
 
+/** The changes the available build brings or, once up to date, those of the last update. */
+export interface Changelog extends ChangelogResult {
+  kind: ChangelogRange['kind'];
+  state: 'loading' | 'ready' | 'failed';
+  /** GitHub page with every change between the two builds. */
+  compareUrl: string;
+}
+
 /** One app of the catalog, as the window shows it. */
 export interface AppStatus {
   id: string;
@@ -57,6 +66,8 @@ export interface AppStatus {
   installed: InstallState;
   /** Newest build of the selected channel, once the index has been read. */
   latest: AppBuild | undefined;
+  /** Undefined when there are no two builds to compare (nothing installed, or never updated). */
+  changelog: Changelog | undefined;
   installerTooOld: boolean;
   task: Task;
   server: ServerStatus;
@@ -92,10 +103,33 @@ export interface CommunityStatus {
   detected: { path: string; source: string }[];
 }
 
+/** A new version of the installer itself. */
+export interface SelfUpdateStatus {
+  /** `unsupported` when run from its source code; `ready` once downloaded and unpacked. */
+  state:
+    | 'unsupported'
+    | 'idle'
+    | 'checking'
+    | 'up-to-date'
+    | 'available'
+    | 'downloading'
+    | 'ready'
+    | 'failed';
+  /** The newer version, once one is found. */
+  version: string | undefined;
+  receivedBytes: number;
+  totalBytes: number | undefined;
+  changelog: Changelog | undefined;
+  error: string | undefined;
+}
+
 /** Everything the window shows; the main process pushes a new one on every change. */
 export interface InstallerStatus {
   productName: string;
   installerVersion: string;
+  selfUpdate: SelfUpdateStatus;
+  /** New versions of the installer install by themselves when it closes. */
+  autoUpdate: boolean;
   apps: AppStatus[];
   selectedApp: string;
   hasToken: boolean;
@@ -120,6 +154,10 @@ export interface InstallerApi {
   getStatus(): Promise<InstallerStatus>;
   onStatus(listener: (status: InstallerStatus) => void): () => void;
   selectApp(appId: string): Promise<void>;
+  checkSelfUpdate(): Promise<void>;
+  /** Downloads the new version of the installer if needed, then restarts into it. */
+  installSelfUpdate(): Promise<void>;
+  setAutoUpdate(enabled: boolean): Promise<void>;
   checkForUpdates(appId: string): Promise<void>;
   install(appId: string): Promise<void>;
   rollback(appId: string): Promise<void>;
@@ -156,6 +194,9 @@ export const IPC = {
   getStatus: 'installer:get-status',
   status: 'installer:status',
   selectApp: 'installer:select-app',
+  checkSelfUpdate: 'installer:check-self-update',
+  installSelfUpdate: 'installer:install-self-update',
+  setAutoUpdate: 'installer:set-auto-update',
   checkForUpdates: 'installer:check',
   install: 'installer:install',
   rollback: 'installer:rollback',

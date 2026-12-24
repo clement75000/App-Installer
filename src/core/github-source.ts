@@ -119,18 +119,23 @@ export class GithubReleaseSource {
   ): Promise<Buffer> {
     const response = await this.fetch(url, { headers });
     if (!response.ok) throw new ReleaseSourceError(describeFailure(response, this.options));
-    const total = Number(response.headers.get('content-length')) || undefined;
-    if (!response.body) return Buffer.alloc(0);
-
-    const chunks: Uint8Array[] = [];
-    let received = 0;
-    for await (const chunk of response.body) {
-      chunks.push(chunk);
-      received += chunk.byteLength;
-      onProgress?.(received, total);
-    }
-    return Buffer.concat(chunks);
+    return readBody(response, onProgress);
   }
+}
+
+/** A response's whole body, reporting progress as it arrives. */
+export async function readBody(response: Response, onProgress?: Progress): Promise<Buffer> {
+  const total = Number(response.headers.get('content-length')) || undefined;
+  if (!response.body) return Buffer.alloc(0);
+
+  const chunks: Uint8Array[] = [];
+  let received = 0;
+  for await (const chunk of response.body) {
+    chunks.push(chunk);
+    received += chunk.byteLength;
+    onProgress?.(received, total);
+  }
+  return Buffer.concat(chunks);
 }
 
 export function describeFailure(response: Response, options: ReleaseSourceOptions): string {
