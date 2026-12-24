@@ -4,7 +4,7 @@ A Windows installer and updater for apps published on GitHub, in the style of th
 
 For each app, the installer lets you:
 
-- install the **Stable** or the **Development** build, update it, and go back to the previous version
+- install the **Stable** or the **Development** build, update it (with the list of pull requests the update brings, still there once it is installed), and go back to the previous version
 - check and fix the app's prerequisites (for Remote Cockpit: the MSFS Community folder, the MobiFlight WASM module, SimBridge, the A32NX and the firewall rule)
 - start and stop the app, and show its address, a QR code and the pairing code for a tablet
 - for an MSFS add-on, copy it into the MSFS Community folder, and show which version is there

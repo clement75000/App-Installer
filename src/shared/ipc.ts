@@ -1,3 +1,4 @@
+import type { ChangelogRange, ChangelogResult } from '../core/changelog.ts';
 import type { Prerequisite, PrerequisiteFix } from '../core/prerequisites.ts';
 import type { AppBuild } from '../core/releases.ts';
 import type { RepoVisibility } from '../core/github-source.ts';
@@ -40,6 +41,14 @@ export interface CommunityPackageStatus {
   version: string | undefined;
 }
 
+/** The changes the available build brings or, once up to date, those of the last update. */
+export interface Changelog extends ChangelogResult {
+  kind: ChangelogRange['kind'];
+  state: 'loading' | 'ready' | 'failed';
+  /** GitHub page with every change between the two builds. */
+  compareUrl: string;
+}
+
 /** One app of the catalog, as the window shows it. */
 export interface AppStatus {
   id: string;
@@ -57,6 +66,8 @@ export interface AppStatus {
   installed: InstallState;
   /** Newest build of the selected channel, once the index has been read. */
   latest: AppBuild | undefined;
+  /** Undefined when there are no two builds to compare (nothing installed, or never updated). */
+  changelog: Changelog | undefined;
   installerTooOld: boolean;
   task: Task;
   server: ServerStatus;
