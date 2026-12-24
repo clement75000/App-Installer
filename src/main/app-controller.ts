@@ -2,6 +2,12 @@ import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import type { BrowserWindow } from 'electron';
 import { defaultPort, type AppDefinition, type ReleaseLocation } from '../core/app-definition.ts';
+import {
+  changelogRange,
+  compareUrl,
+  fetchChangelog,
+  type ChangelogResult,
+} from '../core/changelog.ts';
 import { deployPackage, removePackage } from '../core/community-package.ts';
 import { GithubReleaseSource } from '../core/github-source.ts';
 import { buildDir, installBuild, readInstallState, rollback, uninstall } from '../core/install.ts';
@@ -13,6 +19,7 @@ import { isInstallerSupported, latestBuild, type ReleaseIndex } from '../core/re
 import { resolveAppSettings, type AppSettings, type Settings } from '../core/state.ts';
 import type {
   AppStatus,
+  Changelog,
   CommunityPackageStatus,
   PrerequisitesStatus,
   ServerStatus,
@@ -51,6 +58,8 @@ export class AppController {
   readonly app: AppDefinition;
   private status: AppStatus;
   private index: ReleaseIndex | undefined;
+  /** Changelogs already read, by GitHub comparison page. */
+  private readonly changelogs = new Map<string, ChangelogResult>();
   private readonly server: ServerProcess;
   private paths: AppPaths;
   private readonly shared: SharedContext;
@@ -94,6 +103,7 @@ export class AppController {
       folder: folderStatus(shared.paths, app.id, paths.root),
       installed: await readInstallState(paths.root),
       latest: undefined,
+      changelog: undefined,
       installerTooOld: false,
       task: { kind: 'idle' },
       server: { state: 'stopped', urls: [], pairingCode: undefined, error: undefined },
@@ -207,6 +217,7 @@ export class AppController {
       this.update({ task: { kind: 'installing' } });
       await this.whileStopped(async () => {
         this.update({ installed: await installBuild(this.paths.root, build, zip) });
+        void this.refreshChangelog();
       });
       await this.deployToCommunity();
     });
@@ -216,6 +227,7 @@ export class AppController {
     await this.runTask(() =>
       this.whileStopped(async () => {
         this.update({ installed: await rollback(this.paths.root) });
+        void this.refreshChangelog();
       }).then(() => this.deployToCommunity()),
     );
   }
@@ -236,6 +248,7 @@ export class AppController {
       await this.removeFromCommunity();
       const installed = await uninstall(this.paths.root, this.paths.data, { keepData });
       this.update({ installed });
+      void this.refreshChangelog();
       await removeFirewallRule(this.app);
     });
     void this.checkPrerequisites();
@@ -382,6 +395,41 @@ export class AppController {
       latest: latestBuild(this.index, this.status.settings.channel),
       installerTooOld: !isInstallerSupported(this.index, this.shared.installerVersion),
     });
+    void this.refreshChangelog();
+  }
+
+  /**
+   * Reads what the available build changes or, once up to date, what the last update did. Runs
+   * beside the tasks and never fails them: without the list, the update can still be installed.
+   */
+  private async refreshChangelog(): Promise<void> {
+    const range = changelogRange(this.status.installed, this.status.latest);
+    if (!range) {
+      this.update({ changelog: undefined });
+      return;
+    }
+    const { kind, from, to } = range;
+    const { repo, branches } = this.app.build;
+    const url = compareUrl(repo, from, to);
+    const known = this.changelogs.get(url);
+    const shown = known ?? { pullRequests: [], truncated: false };
+    this.update({
+      changelog: { ...shown, kind, state: known ? 'ready' : 'loading', compareUrl: url },
+    });
+    if (known) return;
+    // Another build may be installed or picked meanwhile; installing the available one keeps the
+    // same comparison and only changes its kind.
+    const finish = (patch: Partial<Changelog>) => {
+      const { changelog } = this.status;
+      if (changelog?.compareUrl === url) this.update({ changelog: { ...changelog, ...patch } });
+    };
+    try {
+      const result = await fetchChangelog({ repo, from, to, branches: Object.values(branches) });
+      this.changelogs.set(url, result);
+      finish({ ...result, state: 'ready' });
+    } catch {
+      finish({ state: 'failed' });
+    }
   }
 
   private async runTask(work: () => Promise<void>): Promise<void> {

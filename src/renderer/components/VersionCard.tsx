@@ -19,6 +19,7 @@ import type { AppStatus } from '../../shared/ipc.ts';
 import { describeBuild, describeTask, taskProgress } from '../format.ts';
 import { surface } from '../motion.ts';
 import { CardTitleBar } from './CardTitleBar.tsx';
+import { ChangelogList } from './ChangelogList.tsx';
 import { UninstallButton } from './UninstallButton.tsx';
 
 /** A determinate bar when the progress is known, an indeterminate one otherwise. */
@@ -88,6 +89,8 @@ export function VersionCard({ app }: { app: AppStatus }) {
         <Text className={styles.key}>Available</Text>
         <Text>{latest ? describeBuild(latest) : 'Unknown, check for updates'}</Text>
       </div>
+
+      {app.changelog && <ChangelogList changelog={app.changelog} />}
 
       {taskText && (
         <div aria-live="polite" className={styles.task}>
