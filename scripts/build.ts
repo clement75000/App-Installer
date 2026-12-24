@@ -1,5 +1,5 @@
 /**
- * Builds the installer into dist/: main.cjs and preload.cjs (esbuild), renderer/ (Vite), and
+ * Builds the installer into dist/: main.cjs, preload.cjs and updater.cjs (esbuild), renderer/ (Vite), and
  * THIRD-PARTY-LICENSES.txt.
  * `--watch-main` rebuilds main and preload on change, for `pnpm dev`.
  */
@@ -21,6 +21,7 @@ const common: BuildOptions = {
 const entries: BuildOptions[] = [
   { ...common, entryPoints: ['src/main/main.ts'], outfile: 'dist/main.cjs' },
   { ...common, entryPoints: ['src/preload/preload.ts'], outfile: 'dist/preload.cjs' },
+  { ...common, entryPoints: ['src/updater/updater.ts'], outfile: 'dist/updater.cjs' },
 ];
 
 if (watch) {

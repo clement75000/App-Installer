@@ -15,6 +15,9 @@ const api: InstallerApi = {
       ipcRenderer.off(IPC.status, handler);
     };
   },
+  checkSelfUpdate: () => call(IPC.checkSelfUpdate),
+  installSelfUpdate: () => call(IPC.installSelfUpdate),
+  setAutoUpdate: (enabled) => call(IPC.setAutoUpdate, enabled),
   selectApp: (appId) => call(IPC.selectApp, appId),
   checkForUpdates: (appId) => call(IPC.checkForUpdates, appId),
   install: (appId) => call(IPC.install, appId),

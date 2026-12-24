@@ -7,6 +7,8 @@ export function installerPaths(root: string) {
     settings: join(root, 'settings.json'),
     token: join(root, 'github-token.bin'),
     logs: join(root, 'logs'),
+    /** New versions of the installer, unpacked and waiting to replace it. */
+    updates: join(root, 'updates'),
   };
 }
 export type InstallerPaths = ReturnType<typeof installerPaths>;
