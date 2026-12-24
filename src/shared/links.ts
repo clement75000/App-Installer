@@ -10,6 +10,9 @@ export const KOFI_URL = `https://ko-fi.com/${KOFI_USERNAME}`;
 /** Source code of the installer. */
 export const PROJECT_URL = 'https://github.com/clement75000/App-Installer';
 
+/** The newest installer, to download by hand. */
+export const RELEASES_URL = `${PROJECT_URL}/releases/latest`;
+
 /**
  * The link normalised, if it is one the main process may hand to the default browser: http or
  * https only, never file:, ms-settings: or another protocol handler. Undefined otherwise.

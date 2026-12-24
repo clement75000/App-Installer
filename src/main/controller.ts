@@ -8,6 +8,7 @@ import type { AppSettingsPatch, CommunityStatus, InstallerStatus } from '../shar
 import { AppController, type SharedContext } from './app-controller.ts';
 import { detectCommunities, pickCommunityFolder } from './prerequisites.ts';
 import { PRODUCT } from './product.ts';
+import { SelfUpdater } from './self-update.ts';
 import { loadSettings, loadToken, saveSettings, saveToken } from './store.ts';
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -23,6 +24,8 @@ export class InstallerController {
   private readonly apps = new Map<string, AppController>();
   private readonly paths: InstallerPaths;
   private readonly installerVersion: string;
+  /** New versions of the installer itself. */
+  readonly selfUpdater: SelfUpdater;
   private readonly publish: (status: InstallerStatus) => void;
 
   private constructor(
@@ -35,6 +38,14 @@ export class InstallerController {
     this.installerVersion = installerVersion;
     this.settings = settings;
     this.publish = publish;
+    this.selfUpdater = new SelfUpdater({
+      root: paths.updates,
+      installerVersion,
+      automatic: () => this.settings.autoUpdate,
+      changed: () => {
+        this.changed();
+      },
+    });
   }
 
   static async create(
@@ -92,6 +103,8 @@ export class InstallerController {
     return {
       productName: PRODUCT.name,
       installerVersion: this.installerVersion,
+      selfUpdate: this.selfUpdater.getStatus(),
+      autoUpdate: this.settings.autoUpdate,
       apps,
       selectedApp: selected?.id ?? '',
       hasToken: this.token !== undefined,
@@ -105,6 +118,11 @@ export class InstallerController {
   async selectApp(appId: string): Promise<void> {
     this.app(appId);
     await this.saveSettings({ ...this.settings, selectedApp: appId });
+  }
+
+  async setAutoUpdate(autoUpdate: boolean): Promise<void> {
+    await this.saveSettings({ ...this.settings, autoUpdate });
+    await this.selfUpdater.settingChanged();
   }
 
   async updateAppSettings(appId: string, patch: AppSettingsPatch): Promise<void> {

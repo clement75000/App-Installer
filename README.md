@@ -10,6 +10,8 @@ For each app, the installer lets you:
 - for an MSFS add-on, copy it into the MSFS Community folder, and show which version is there
 - uninstall it: its builds, its firewall rule and, if you choose, its data (paired devices, caches); an add-on is removed from the Community folder
 
+The installer also keeps itself up to date: new versions install when you close it. You can turn that off in **Installer settings**.
+
 ## How it works
 
 1. **Catalog.** [`src/catalog/`](src/catalog/) describes each app ([`AppDefinition`](src/core/app-definition.ts)): its source repository and branches, how CI packages it, where its builds are published, how to launch it and which prerequisites apply. The installer and CI both read it.
@@ -76,12 +78,13 @@ The installer keeps everything in `%LOCALAPPDATA%\AppInstaller`:
 
 - `apps/<app>/versions/` (current and previous build) and `apps/<app>/install.json`
 - `apps/<app>/data/` (the app's own data; for Remote Cockpit, the pairings)
+- `updates/` (a new version of the installer, waiting to be installed)
 - `logs/<app>.log`, `settings.json` and the encrypted GitHub token (`github-token.bin`)
 
 The installer's name and data folder are set in [src/main/product.ts](src/main/product.ts), `package.json` (`productName`) and `electron-builder.yml`.
 
 The installer ships as a zip, not a setup. It is not code-signed, and Smart App Control only lets it run because `App Installer.exe` is Electron's own `electron.exe`, unmodified (see `electron-builder.yml`; the release workflow checks it). Users unzip it anywhere and run `App Installer.exe`, which adds itself to the Start menu on first launch.
 
-To release the installer, bump `version` in `package.json` and push a tag `installer-v<version>`. See [docs/installer-release.md](docs/installer-release.md) for why it is a zip, when it is built and how.
+Every push to `main` publishes a new installer version, and installed copies update to it. See [docs/installer-release.md](docs/installer-release.md) for why it is a zip, how versions are numbered and how the installer updates itself.
 
 Commits use Conventional Commits with a scope, for example `feat(core): …`.

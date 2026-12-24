@@ -1,14 +1,19 @@
 # Builds the installer: a zip holding the unmodified Electron exe (see electron-builder.yml).
-# - Run by hand: the exes are kept as a workflow artifact for testing.
-# - Push a tag `installer-vX.Y.Z` (matching package.json "version"): also published as a release.name: Build installer
+# - Every push to main: published as a release, which installed copies then update to.
+# - Run by hand: the zip is kept as a workflow artifact for testing, nothing is published.
+name: Build installer
 
 on:
   workflow_dispatch:
   push:
-    tags: ['installer-v*']
+    branches: [main]
 
 permissions:
   contents: write
+
+# One at a time, so two pushes never pick the same version.
+concurrency:
+  group: installer-${{ github.ref }}
 
 jobs:
   build:
@@ -28,14 +33,18 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint && pnpm typecheck && pnpm test
 
-      - name: Check the tag matches package.json
-        if: startsWith(github.ref, 'refs/tags/')
+      # package.json's version when it is new, else the newest release's with its last number raised.
+      - name: Pick the version
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          $version = node -p "require('./package.json').version"
-          if ($env:GITHUB_REF_NAME -ne "installer-v$version") {
-            Write-Output "::error::tag $env:GITHUB_REF_NAME does not match package.json version $version"
-            exit 1
-          }
+          $tags = gh api "repos/$env:GITHUB_REPOSITORY/git/matching-refs/tags/installer-v" --paginate `
+            --jq '.[].ref | ltrimstr("refs/tags/")'
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $version = $tags | node scripts/next-installer-version.ts
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "INSTALLER_VERSION=$version" >> $env:GITHUB_ENV
+          Write-Output "Version $version"
 
       - run: pnpm dist
 
@@ -58,11 +67,12 @@ jobs:
           retention-days: 14
 
       - name: Publish the release
-        if: startsWith(github.ref, 'refs/tags/')
+        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $zips = @(Get-ChildItem release/app-installer-*.zip | ForEach-Object FullName)
-          $version = $env:GITHUB_REF_NAME -replace '^installer-v', ''
-          gh release create $env:GITHUB_REF_NAME @zips --title "App Installer $version" --latest `
+          $version = $env:INSTALLER_VERSION
+          gh release create "installer-v$version" @zips --target $env:GITHUB_SHA `
+            --title "App Installer $version" --latest `
             --notes 'Unzip anywhere (for example %LOCALAPPDATA%\Programs\App Installer) and run App Installer.exe. It adds itself to the Start menu on first launch.'

@@ -83,6 +83,14 @@ function forApp(
 
 function registerIpc(c: InstallerController) {
   ipcMain.handle(IPC.getStatus, () => c.getStatus());
+  ipcMain.handle(IPC.checkSelfUpdate, () => c.selfUpdater.check());
+  ipcMain.handle(IPC.installSelfUpdate, async () => {
+    // Closing the window stops the apps, then installs the new version.
+    if (await c.selfUpdater.prepareRestart()) window?.close();
+  });
+  ipcMain.handle(IPC.setAutoUpdate, (_event, enabled: unknown) =>
+    c.setAutoUpdate(z.boolean().parse(enabled)),
+  );
   forApp(IPC.selectApp, c, (id) => c.selectApp(id));
   forApp(IPC.checkForUpdates, c, (id) => c.app(id).checkForUpdates());
   forApp(IPC.install, c, (id) => c.app(id).install());
@@ -170,6 +178,7 @@ if (!app.requestSingleInstanceLock()) {
     controller = await InstallerController.create(paths, app.getVersion(), publish);
     registerIpc(controller);
     void controller.refreshCommunity();
+    controller.selfUpdater.start();
     createWindow();
     addStartMenuShortcut();
     for (const appController of controller.all()) {
@@ -179,9 +188,11 @@ if (!app.requestSingleInstanceLock()) {
     }
   });
 
-  // The apps' servers belong to the installer: closing the window stops them.
+  // The apps' servers belong to the installer: closing the window stops them. Then a downloaded
+  // version of the installer can take its place.
   app.on('window-all-closed', () => {
     void (controller?.stopAll() ?? Promise.resolve()).finally(() => {
+      controller?.selfUpdater.installOnExit();
       app.quit();
     });
   });

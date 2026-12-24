@@ -9,6 +9,7 @@ import {
 import { Info20Regular, Settings20Regular } from '@fluentui/react-icons';
 import type { ReactNode } from 'react';
 import type { AppStatus, InstallerStatus } from '../../shared/ipc.ts';
+import { SelfUpdateNotice } from './SelfUpdateNotice.tsx';
 
 export type View = 'app' | 'settings' | 'about';
 
@@ -189,6 +190,7 @@ export function Sidebar({
         })}
       </ul>
       <div className={styles.footer}>
+        <SelfUpdateNotice status={status} onShowChanges={onOpenSettings} />
         <NavItem current={view === 'settings'} onClick={onOpenSettings}>
           <Settings20Regular />
           <span className={styles.label}>Installer settings</span>
