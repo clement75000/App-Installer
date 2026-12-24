@@ -14,44 +14,56 @@ What this costs:
 
 - no setup wizard: users unzip the folder anywhere and run `App Installer.exe`. On first launch the installer adds an **App Installer** shortcut to the Start menu, and moves it if the folder moves ([src/main/shortcut.ts](../src/main/shortcut.ts))
 - `App Installer.exe` shows Electron's icon and has no version info in its file properties
-- updating the installer means replacing the folder. Apps, their data and settings stay in `%LOCALAPPDATA%\AppInstaller`.
+- no standard updater: the installer replaces its own files (see [below](#how-the-installer-updates-itself)). Apps, their data and settings stay in `%LOCALAPPDATA%\AppInstaller`.
 
 Code signing would remove these limits and allow a normal setup again (see [Code signing](#code-signing)).
 
 ## When it is built
 
-| Trigger                                                                | Result                                                                                                                   |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Push a tag `installer-v<version>` matching `version` in `package.json` | The **Build installer** workflow builds the zip and publishes it as a GitHub release. This is how a version is released. |
-| **Actions** → **Build installer** → **Run workflow**                   | Builds the zip and keeps it as a workflow artifact for 14 days, for testing. Nothing is published.                       |
-| `pnpm dist` on a PC                                                    | Writes the zip to `release\`.                                                                                            |
+| Trigger                                              | Result                                                                                                                             |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| A push to `main` (a merged pull request)             | The **Build installer** workflow builds the zip and publishes it as the latest GitHub release. Installed copies then update to it. |
+| **Actions** → **Build installer** → **Run workflow** | Builds the zip and keeps it as a workflow artifact for 14 days, for testing. Nothing is published.                                 |
+| `pnpm dist` on a PC                                  | Writes the zip to `release\`.                                                                                                      |
 
-### Release a version
+### Version numbers
 
-1. Bump `version` in `package.json` (for example `0.2.2`) and commit.
-2. Push the matching tag:
+Nobody pushes a tag: the workflow picks the version and creates the tag `installer-v<version>` with the release.
 
-   ```sh
-   git tag installer-v0.2.2
-   git push origin installer-v0.2.2
-   ```
+- To release a **new minor or major version**, bump `version` in `package.json` (for example `0.7.0`) before merging into `main`. It is used as is when it is newer than every release.
+- **Otherwise** the last number of the newest release is raised: after `0.7.0` come `0.7.1`, `0.7.2`… `package.json` in the repository is not changed.
 
-3. Wait for **Build installer** to finish, then check the release page.
+Everything merged into `main` reaches users within hours, so merge only what is ready.
 
-The workflow refuses a tag that does not match `package.json`.
+## How the installer updates itself
+
+It asks GitHub for the latest release when it starts, then every four hours ([src/main/self-update.ts](../src/main/self-update.ts)). In **Installer settings**, **Update automatically** is on by default:
+
+- **On:** a new version downloads in the background and installs when the installer closes. The sidebar offers **Restart now** to have it sooner. It never restarts by itself, because that would stop a server in use.
+- **Off:** the sidebar only offers the new version. Nothing is downloaded until the person accepts.
+
+How the files are replaced:
+
+1. The zip is checked against the SHA-256 GitHub gives for it, and unpacked in `%LOCALAPPDATA%\AppInstaller\updates\<version>`.
+2. A running program can't be overwritten. When the installer closes, it starts the **new** version's `App Installer.exe` as plain Node, running [src/updater/updater.ts](../src/updater/updater.ts). That exe is Electron's own, so Smart App Control lets it run.
+3. The updater copies the new files next to the old ones, waits for the installer to close, then swaps them with renames. If one fails, everything is put back, and the next start says why.
+
+Only files the installer ships are replaced, so other files in the same folder are safe. The folder keeps its name, even if it holds an older version number. If the installer can't write to its folder (Program Files, for example), it links to the download instead.
+
+Version 0.5.1 and older can't update themselves: their users have to download the zip once more.
 
 ## How it is built
 
 The workflow is [.github/workflows/installer.yml](../.github/workflows/installer.yml):
 
-1. **Checks:** lint, typecheck and tests. For a tag, it also checks that the tag matches `package.json`.
-2. **Compile:** `pnpm dist` runs [scripts/build.ts](../scripts/build.ts), which compiles the installer into `dist/`: the main process and preload with esbuild, and the window with Vite.
+1. **Checks:** lint, typecheck and tests, then it picks the version (see [Version numbers](#version-numbers)).
+2. **Compile:** `pnpm dist` runs [scripts/build.ts](../scripts/build.ts), which compiles the installer into `dist/`: the main process, preload and updater with esbuild, and the window with Vite.
 3. **Package:** `electron-builder` follows [electron-builder.yml](../electron-builder.yml):
    - it copies Electron's files and renames `electron.exe` to `App Installer.exe` **without modifying it** (`signAndEditExecutable: false`)
    - it puts the installer's code as plain files in `resources\app\` (`asar: false`). An asar archive would write its checksum into the .exe.
    - it zips the folder into `release\app-installer-<version>-win-x64.zip`.
 4. **Safety check:** the workflow downloads Electron's official binary and compares its SHA-256 with `App Installer.exe`. If they differ, the build fails instead of publishing something Smart App Control would block.
-5. **Publish (tags only):** it creates the GitHub release `installer-v<version>` with the zip and marks it as the latest release.
+5. **Publish (pushes to `main` only):** it creates the GitHub release `installer-v<version>` with the zip and marks it as the latest release.
 
 Never add an icon, version info, `asar` or a signing step to the Windows build without code signing: each one changes the .exe.
 

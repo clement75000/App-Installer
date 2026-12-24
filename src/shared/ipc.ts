@@ -103,10 +103,33 @@ export interface CommunityStatus {
   detected: { path: string; source: string }[];
 }
 
+/** A new version of the installer itself. */
+export interface SelfUpdateStatus {
+  /** `unsupported` when run from its source code; `ready` once downloaded and unpacked. */
+  state:
+    | 'unsupported'
+    | 'idle'
+    | 'checking'
+    | 'up-to-date'
+    | 'available'
+    | 'downloading'
+    | 'ready'
+    | 'failed';
+  /** The newer version, once one is found. */
+  version: string | undefined;
+  receivedBytes: number;
+  totalBytes: number | undefined;
+  changelog: Changelog | undefined;
+  error: string | undefined;
+}
+
 /** Everything the window shows; the main process pushes a new one on every change. */
 export interface InstallerStatus {
   productName: string;
   installerVersion: string;
+  selfUpdate: SelfUpdateStatus;
+  /** New versions of the installer install by themselves when it closes. */
+  autoUpdate: boolean;
   apps: AppStatus[];
   selectedApp: string;
   hasToken: boolean;
@@ -131,6 +154,10 @@ export interface InstallerApi {
   getStatus(): Promise<InstallerStatus>;
   onStatus(listener: (status: InstallerStatus) => void): () => void;
   selectApp(appId: string): Promise<void>;
+  checkSelfUpdate(): Promise<void>;
+  /** Downloads the new version of the installer if needed, then restarts into it. */
+  installSelfUpdate(): Promise<void>;
+  setAutoUpdate(enabled: boolean): Promise<void>;
   checkForUpdates(appId: string): Promise<void>;
   install(appId: string): Promise<void>;
   rollback(appId: string): Promise<void>;
@@ -167,6 +194,9 @@ export const IPC = {
   getStatus: 'installer:get-status',
   status: 'installer:status',
   selectApp: 'installer:select-app',
+  checkSelfUpdate: 'installer:check-self-update',
+  installSelfUpdate: 'installer:install-self-update',
+  setAutoUpdate: 'installer:set-auto-update',
   checkForUpdates: 'installer:check',
   install: 'installer:install',
   rollback: 'installer:rollback',

@@ -25,6 +25,8 @@ export const settingsSchema = z.object({
   selectedApp: z.string().optional(),
   /** MSFS Community folder chosen by hand; detected from UserCfg.opt when unset. */
   communityFolder: z.string().min(1).optional(),
+  /** Install new versions of the installer when it closes; only offer them when off. */
+  autoUpdate: z.boolean().default(true),
   apps: z.record(z.string(), appSettingsSchema).default({}),
 });
 export type Settings = z.infer<typeof settingsSchema>;
